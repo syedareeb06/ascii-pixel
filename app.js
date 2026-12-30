@@ -111,6 +111,9 @@
 
   const tplPlayer = new WT.WordTemplatePlayer(canvas);
   const chime = new WT.AmbientChime();
+  const reelAnim = window.AsciiReelAnimator ? new window.AsciiReelAnimator(canvas) : null;
+
+  const REEL_MODES = new Set(["numbers-reel", "eye-reel", "glitch-decode"]);
 
   const DEFAULT_TUNE = {
     cols: 120,
@@ -141,23 +144,24 @@
     rawSourceEl: null,
     rawSourceW: 0,
     rawSourceH: 0,
+    lastFaceBox: null,
     bgMode: "auto", // "auto" | "remove" | "keep"
     bgJobId: 0,
     currentFrame: null,
     latestShareUrl: "",
     settings: {
-      charset: "classic",
+      charset: "digits",
       customText: "LOVE ",
-      colorMode: "mono",
-      cols: 120,
+      colorMode: "cyan",
+      cols: 116,
       brightness: 0,
-      contrast: 1.25,
-      gamma: 1.0,
+      contrast: 1.38,
+      gamma: 1.06,
       invert: false,
       glow: true,
       shimmer: true,
       scanlines: true,
-      reveal: "matrix",
+      reveal: "numbers-reel",
       note: "",
       from: "",
     },
@@ -437,6 +441,7 @@
       cancelAnimationFrame(state.revealRaf);
       state.revealRaf = null;
     }
+    reelAnim?.stop();
     canvas.classList.remove("anim-zoom", "anim-reel");
   }
 
@@ -480,6 +485,35 @@
     stopReveal();
     const mode = state.settings.reveal || "none";
     const opts = getRenderOptions({ includeCaption: false });
+    const palette = Engine.PALETTES[state.settings.colorMode] || Engine.PALETTES.mono;
+
+    if (REEL_MODES.has(mode) && reelAnim && state.sourceType !== "video") {
+      stopShimmerLoop();
+      stopLiveEyeLoop();
+      let liveLast = 0;
+      const onFrameHook =
+        state.sourceType === "demo-eye"
+          ? (now) => {
+              if (state.liveEyePaused || !state.demoEyeCanvas || now - liveLast < 55) return null;
+              liveLast = now;
+              Engine.drawDemoEyeFrame(state.demoEyeCanvas, (now - state.liveEyeStart) * 0.001);
+              const next = Engine.convertSourceToAscii(
+                state.demoEyeCanvas,
+                state.sourceW,
+                state.sourceH,
+                state.settings
+              );
+              if (next) state.currentFrame = next;
+              return next;
+            }
+          : null;
+      reelAnim.start(frame, mode, opts, palette, {
+        faceBox: state.lastFaceBox,
+        onFrameHook,
+        restart: true,
+      });
+      return;
+    }
 
     if (mode === "none" || state.sourceType === "video") {
       Engine.renderFrameToCanvas(canvas, frame, opts, 1, "none");
@@ -606,7 +640,11 @@
     state.currentFrame = frame;
     updateAsciiStats(frame);
     if (withReveal) playReveal(frame);
-    else {
+    else if (reelAnim?.active && REEL_MODES.has(state.settings.reveal) && state.sourceType !== "video") {
+      const palette = Engine.PALETTES[state.settings.colorMode] || Engine.PALETTES.mono;
+      reelAnim.updateOptions(getRenderOptions({ includeCaption: false }), palette);
+      reelAnim.updateLiveFrame(frame);
+    } else {
       stopReveal();
       Engine.renderFrameToCanvas(canvas, frame, getRenderOptions({ includeCaption: false }), 1, "none");
       ensureAmbientLoop();
@@ -643,6 +681,7 @@
     state.liveEyePaused = false;
     state.liveEyeStart = performance.now();
     state.rawSourceEl = null;
+    state.lastFaceBox = { x: 0.24, y: 0.22, w: 0.52, h: 0.56 };
     setBgStatus("", "");
 
     const demoCanvas = Engine.createDemoEyeCanvas();
@@ -655,7 +694,6 @@
     btnVideoToggle.hidden = false;
     updateVideoToggleUI(true);
     computeAndRender(true);
-    startLiveEyeLoop();
   }
 
   function loadDemoPortrait() {
@@ -671,6 +709,7 @@
 
     const pCanvas = Engine.createDemoPortraitCanvas();
     state.rawSourceEl = null;
+    state.lastFaceBox = { x: 0.28, y: 0.2, w: 0.44, h: 0.52 };
     setBgStatus("Face demo", "face");
     state.sourceType = "demo-face";
     state.sourceEl = pCanvas;
@@ -698,25 +737,27 @@
       state.settings.glow = true;
       state.settings.shimmer = true;
       state.settings.scanlines = true;
-      state.settings.reveal = "reel";
+      state.settings.reveal = "eye-reel";
       syncAsciiControls();
       FX?.setTheme("mono");
-      loadDemoEye();
+      if (state.rawSourceEl) computeAndRender(true);
+      else loadDemoEye();
     } else if (preset === "numbers") {
       state.settings.charset = "digits";
       state.settings.colorMode = "cyan";
-      state.settings.cols = 112;
+      state.settings.cols = 116;
       state.settings.contrast = 1.48;
-      state.settings.brightness = -4;
+      state.settings.brightness = -2;
       state.settings.gamma = 1.08;
       state.settings.invert = false;
       state.settings.glow = true;
       state.settings.shimmer = true;
       state.settings.scanlines = true;
-      state.settings.reveal = "matrix";
+      state.settings.reveal = "numbers-reel";
       syncAsciiControls();
       FX?.setTheme("cyan");
-      if (state.sourceType === "demo-eye") loadDemoPortrait();
+      if (state.rawSourceEl) computeAndRender(true);
+      else if (state.sourceType === "demo-eye") loadDemoPortrait();
       else computeAndRender(true);
     } else if (preset === "rgb-glow") {
       state.settings.charset = "detailed";
@@ -727,9 +768,9 @@
       state.settings.gamma = 1.1;
       state.settings.invert = false;
       state.settings.glow = true;
-      state.settings.shimmer = false;
+      state.settings.shimmer = true;
       state.settings.scanlines = true;
-      state.settings.reveal = "scan";
+      state.settings.reveal = "eye-reel";
       syncAsciiControls();
       FX?.setTheme("rgb");
       computeAndRender(true);
@@ -745,7 +786,7 @@
       state.settings.glow = true;
       state.settings.shimmer = true;
       state.settings.scanlines = true;
-      state.settings.reveal = "type";
+      state.settings.reveal = "glitch-decode";
       syncAsciiControls();
       FX?.setTheme("rose");
       computeAndRender(true);
@@ -785,7 +826,7 @@
     recorder.onstop = () => {
       state.isRecording = false;
       btnDownloadVideo?.classList.remove("is-recording");
-      if (btnVideoExportLabel) btnVideoExportLabel.textContent = "Record 5s Video Reel (.webm)";
+      if (btnVideoExportLabel) btnVideoExportLabel.textContent = "Record 6s Video Reel (.webm)";
       const blob = new Blob(chunks, { type: mime || "video/webm" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -794,17 +835,17 @@
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1500);
       Sounds?.play("confetti");
-      showToast("5s Video Reel saved (.webm)!", "success");
+      showToast("6s Video Reel saved (.webm)!", "success");
     };
 
     state.isRecording = true;
     btnDownloadVideo?.classList.add("is-recording");
-    if (btnVideoExportLabel) btnVideoExportLabel.textContent = "Recording… 5s";
+    if (btnVideoExportLabel) btnVideoExportLabel.textContent = "Recording… 6s";
     Sounds?.play("clasp");
     if (state.currentFrame) playReveal(state.currentFrame);
 
     recorder.start();
-    let remain = 5;
+    let remain = 6;
     const countTimer = setInterval(() => {
       remain--;
       if (remain > 0 && btnVideoExportLabel) {
@@ -816,7 +857,7 @@
     setTimeout(() => {
       clearInterval(countTimer);
       if (recorder.state === "recording") recorder.stop();
-    }, 5100);
+    }, 6200);
   }
 
   function setBgStatus(text, kind = "") {
@@ -861,6 +902,7 @@
       state.sourceEl = res.canvas;
       state.sourceW = res.canvas.width;
       state.sourceH = res.canvas.height;
+      state.lastFaceBox = res.faceBox || null;
       setBgStatus(res.label, res.modeUsed === "remove" ? "face" : "");
       computeAndRender(true);
       if (toastOnDone) {
@@ -1489,9 +1531,13 @@
     chkShimmer?.addEventListener("change", () => {
       state.settings.shimmer = chkShimmer.checked;
       Sounds?.play("tink");
-      ensureAmbientLoop();
-      if (!state.settings.shimmer && state.currentFrame) {
-        Engine.renderFrameToCanvas(canvas, state.currentFrame, getRenderOptions({ includeCaption: false }), 1, "none");
+      if (reelAnim?.active) {
+        reelAnim.updateOptions(getRenderOptions({ includeCaption: false }));
+      } else {
+        ensureAmbientLoop();
+        if (!state.settings.shimmer && state.currentFrame) {
+          Engine.renderFrameToCanvas(canvas, state.currentFrame, getRenderOptions({ includeCaption: false }), 1, "none");
+        }
       }
     });
     chkScanlines?.addEventListener("change", () => {
@@ -1675,7 +1721,11 @@
 
     syncAsciiControls();
     syncTemplateFields();
-    loadDemoEye();
+    FX?.setTheme(state.settings.colorMode);
+    reelPresetGrid?.querySelectorAll(".preset-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.preset === "numbers");
+    });
+    loadDemoPortrait();
   }
 
   renderTemplateCards();

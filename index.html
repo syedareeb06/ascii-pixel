@@ -308,8 +308,10 @@
             <div class="field">
               <label class="field-label" for="selReveal">Animation on Open / Replay</label>
               <select id="selReveal" class="select-input">
-                <option value="matrix" selected>Decode Numbers (Matrix)</option>
-                <option value="reel">Cinematic Eye Reel</option>
+                <option value="numbers-reel" selected>Numbers Pull-Back (written.ascii)</option>
+                <option value="eye-reel">Eye Reel Ignition (tech_avishek_)</option>
+                <option value="glitch-decode">Glitch Decode (Matrix Tear)</option>
+                <option value="matrix">Decode Sweep</option>
                 <option value="scan">Scanline Reveal</option>
                 <option value="zoom">Cinematic Zoom-In</option>
                 <option value="type">Typewriter Glow</option>
@@ -416,7 +418,7 @@
           </div>
           <button type="button" class="btn btn-secondary btn-full" id="btnDownloadVideo">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>
-            <span id="btnVideoExportLabel">Record 5s Video Reel (.webm)</span>
+            <span id="btnVideoExportLabel">Record 6s Video Reel (.webm)</span>
           </button>
           <button type="button" class="btn btn-primary btn-full" id="btnShareMain">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
@@ -498,6 +500,7 @@
 
   <script src="codec.js"></script>
   <script src="ascii-engine.js"></script>
+  <script src="ascii-reel-animator.js"></script>
   <script src="face-bg-processor.js"></script>
   <script src="word-templates.js"></script>
   <script src="studio-sounds.js"></script>
