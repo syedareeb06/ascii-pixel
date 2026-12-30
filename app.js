@@ -871,8 +871,8 @@
       state.settings.reveal = "eye";
       syncAsciiControls();
       FX?.setTheme("mono");
-      if (state.rawSourceEl) computeAndRender(true);
-      else loadDemoEye();
+      if (state.sourceEl) computeAndRender(true);
+      else loadDemoPortrait();
     } else if (preset === "numbers") {
       state.settings.charset = "digits";
       state.settings.colorMode = "cyan";
@@ -887,9 +887,8 @@
       state.settings.reveal = "numbers";
       syncAsciiControls();
       FX?.setTheme("cyan");
-      if (state.rawSourceEl) computeAndRender(true);
-      else if (state.sourceType === "demo-eye") loadDemoPortrait();
-      else computeAndRender(true);
+      if (state.sourceEl) computeAndRender(true);
+      else loadDemoPortrait();
     } else if (preset === "rgb-glow") {
       state.settings.charset = "detailed";
       state.settings.colorMode = "rgb";
