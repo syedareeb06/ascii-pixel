@@ -384,6 +384,10 @@
     }
     // Keep Video recording enabled in BOTH modes (records live template canvas too!)
     if (btnRecordDock) btnRecordDock.hidden = false;
+    const btnSvg = $("btnDownloadSvg");
+    const btnCodeBlock = $("btnCopyDiscord");
+    if (btnSvg) btnSvg.hidden = isTpl;
+    if (btnCodeBlock) btnCodeBlock.querySelector("span").textContent = isTpl ? "Prompt Block" : "Code Block";
     btnCopyText.querySelector("span").textContent = isTpl ? "Copy Prompt" : "Copy Text";
 
     if (isTpl) {
@@ -602,7 +606,7 @@
 
   function handleCopyDiscordBlock() {
     if (state.activeApp === "templates") {
-      handleCopyTextOrPrompt();
+      copyPlainText("```\n" + WT.buildPromptText(state.tpl) + "\n```", "Prompt code block copied!");
       return;
     }
     if (!state.currentFrame) return;
@@ -1447,7 +1451,7 @@
 
   function getExportCanvas() {
     if (state.activeApp === "templates") {
-      return canvas;
+      return getActiveTemplateCanvas();
     }
     const frame = state.currentFrame;
     if (!frame) return null;
@@ -1463,15 +1467,24 @@
     return off;
   }
 
+  function snapshotCanvasToBlob(srcCanvas) {
+    return new Promise((resolve) => {
+      try {
+        srcCanvas.toBlob((blob) => resolve(blob), "image/png");
+      } catch (_e) {
+        resolve(null);
+      }
+    });
+  }
+
   async function copyImageToClipboard() {
-    if (state.activeApp === "templates" && isEmbeddedTemplate(state.tpl.id)) {
-      showToast("Interactive WebGL scene — use Save Card or Share Link!");
+    const off = getExportCanvas();
+    if (!off) {
+      showToast("Scene is still loading — try again in a second!", "error");
       return;
     }
-    const off = getExportCanvas();
-    if (!off) return;
     try {
-      const blob = await new Promise((resolve) => off.toBlob(resolve, "image/png"));
+      const blob = await snapshotCanvasToBlob(off);
       if (!blob) throw new Error("Blob failed");
       if (navigator.clipboard && window.ClipboardItem) {
         await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
@@ -1514,19 +1527,22 @@
   }
 
   function downloadPng(existing = null) {
-    if (!existing && state.activeApp === "templates" && isEmbeddedTemplate(state.tpl.id)) {
-      showToast("Interactive WebGL scene — use Save Card or Share Link!");
+    const off = existing || getExportCanvas();
+    if (!off) {
+      showToast("Scene is still loading — try again in a second!", "error");
       return;
     }
-    const off = existing || getExportCanvas();
-    if (!off) return;
-    const link = document.createElement("a");
-    link.download = `${state.activeApp === "templates" ? state.tpl.id : "ascii-art"}-${Date.now()}.png`;
-    link.href = off.toDataURL("image/png");
-    link.click();
-    if (!existing) {
-      Sounds?.play("bloom");
-      showToast("PNG image saved!", "success");
+    try {
+      const link = document.createElement("a");
+      link.download = `${state.activeApp === "templates" ? state.tpl.id : "ascii-art"}-${Date.now()}.png`;
+      link.href = off.toDataURL("image/png");
+      link.click();
+      if (!existing) {
+        Sounds?.play("bloom");
+        showToast("PNG image saved!", "success");
+      }
+    } catch (_err) {
+      showToast("Could not snapshot this WebGL scene — use Save Card or Video!", "error");
     }
   }
 
