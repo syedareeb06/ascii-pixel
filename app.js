@@ -1,11 +1,14 @@
 /**
- * app.js — Interactive Studio + Recipient Viewer controller for ASCII Studio.
+ * app.js — Unified controller for ASCII Studio:
+ *   Mode 1: Photo / Video → ASCII Studio (#s=... share links)
+ *   Mode 2: 7 Living Word-Art Templates inspired by slovami.uz & diamondart.dev (#t=... share links)
  */
 (function () {
   "use strict";
 
   const Engine = window.AsciiEngine;
   const Codec = window.AsciiCodec;
+  const WT = window.WordTemplates;
 
   const $ = (id) => document.getElementById(id);
 
@@ -20,8 +23,21 @@
   const btnVideoToggle = $("btnVideoToggle");
   const videoToggleIcon = $("videoToggleIcon");
   const videoToggleLabel = $("videoToggleLabel");
+  const btnCopyTextDock = $("btnCopyTextDock");
+  const btnCopyText = $("btnCopyText");
 
-  // Controls
+  // Topbar mode tabs & sound
+  const tabAscii = $("tabAscii");
+  const tabTemplates = $("tabTemplates");
+  const asciiControls = $("asciiControls");
+  const templateControls = $("templateControls");
+  const btnSoundToggle = $("btnSoundToggle");
+  const soundLabel = $("soundLabel");
+  const soundIcon = $("soundIcon");
+  const btnViewerSound = $("btnViewerSound");
+  const viewerSoundLabel = $("viewerSoundLabel");
+
+  // ASCII Controls
   const charsetChips = $("charsetChips");
   const customTextWrap = $("customTextWrap");
   const customTextInput = $("customTextInput");
@@ -40,22 +56,49 @@
   const inputNote = $("inputNote");
   const inputFrom = $("inputFrom");
 
-  // Viewer elements
+  // Template Controls
+  const tplGrid = $("tplGrid");
+  const tplDesc = $("tplDesc");
+  const tplName = $("tplName");
+  const tplSince = $("tplSince");
+  const tplWordsWrap = $("tplWordsWrap");
+  const tplWords = $("tplWords");
+  const tplLetterWrap = $("tplLetterWrap");
+  const tplLetter = $("tplLetter");
+  const tplLine1Wrap = $("tplLine1Wrap");
+  const tplLine1 = $("tplLine1");
+  const tplLine2Wrap = $("tplLine2Wrap");
+  const tplLine2 = $("tplLine2");
+  const tplLine3Wrap = $("tplLine3Wrap");
+  const tplLine3 = $("tplLine3");
+
+  // Viewer & Splash
   const viewerBar = $("viewerBar");
   const viewerMessageOverlay = $("viewerMessageOverlay");
   const viewerNoteText = $("viewerNoteText");
   const viewerFromText = $("viewerFromText");
+  const recipientSplash = $("recipientSplash");
+  const splashName = $("splashName");
+  const btnSplashOpen = $("btnSplashOpen");
 
-  // Modal elements
+  // Modal
   const shareModal = $("shareModal");
+  const mtabLink = $("mtabLink");
+  const mtabPrompt = $("mtabPrompt");
+  const mpanelLink = $("mpanelLink");
+  const mpanelPrompt = $("mpanelPrompt");
+  const compactShareWrap = $("compactShareWrap");
+  const chkCompactShare = $("chkCompactShare");
   const shareUrlInput = $("shareUrlInput");
   const shareSizePill = $("shareSizePill");
-  const chkCompactShare = $("chkCompactShare");
   const shareHint = $("shareHint");
   const btnNativeShare = $("btnNativeShare");
+  const promptOutput = $("promptOutput");
   const toastRegion = $("toastRegion");
 
-  // Default state
+  const tplPlayer = new WT.WordTemplatePlayer(canvas);
+  const chime = new WT.AmbientChime();
+
   const DEFAULT_TUNE = {
     cols: 120,
     brightness: 0,
@@ -66,12 +109,12 @@
   };
 
   const state = {
-    mode: "studio", // "studio" | "viewer"
-    sourceType: "demo", // "demo" | "image" | "video"
+    viewMode: "studio", // "studio" | "viewer"
+    activeApp: "ascii", // "ascii" | "templates"
+    sourceType: "demo",
     sourceEl: null,
     sourceW: 0,
     sourceH: 0,
-    sourceLabel: "Demo Eye",
     videoUrl: null,
     videoRaf: null,
     revealRaf: null,
@@ -91,6 +134,16 @@
       note: "",
       from: "",
     },
+    tpl: {
+      id: "words",
+      name: "Emily",
+      since: "",
+      words: WT.TEMPLATE_META[0].defaults.words,
+      line1: WT.TEMPLATE_META[0].defaults.line1,
+      line2: WT.TEMPLATE_META[0].defaults.line2,
+      line3: "",
+      letter: "",
+    },
   };
 
   // ---------- Toast ----------
@@ -108,7 +161,132 @@
     }, 2600);
   }
 
-  // ---------- Animations ----------
+  // ---------- Sound ----------
+
+  function syncSoundUI(on) {
+    soundLabel.textContent = on ? "Sound On" : "Sound";
+    btnSoundToggle.classList.toggle("is-active", on);
+    viewerSoundLabel.textContent = on ? "Sound On" : "Sound Off";
+    soundIcon.innerHTML = on
+      ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>'
+      : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>';
+  }
+
+  function handleSoundToggle() {
+    syncSoundUI(chime.toggle());
+  }
+
+  // ---------- App Mode Switcher ----------
+
+  function switchApp(appName) {
+    if (state.activeApp === appName && state.viewMode === "studio") return;
+    state.activeApp = appName;
+
+    const isTpl = appName === "templates";
+    document.body.classList.toggle("app-ascii", !isTpl);
+    document.body.classList.toggle("app-templates", isTpl);
+
+    tabAscii.classList.toggle("active", !isTpl);
+    tabAscii.setAttribute("aria-selected", String(!isTpl));
+    tabTemplates.classList.toggle("active", isTpl);
+    tabTemplates.setAttribute("aria-selected", String(isTpl));
+
+    asciiControls.hidden = isTpl;
+    templateControls.hidden = !isTpl;
+    btnCopyTextDock.hidden = isTpl;
+    btnCopyText.querySelector("span").textContent = isTpl ? "Copy Prompt" : "Copy Text";
+
+    if (isTpl) {
+      stopReveal();
+      stopVideoLoop();
+      sourceVideo.pause();
+      btnVideoToggle.hidden = true;
+      canvasFrame.style.background = "#020205";
+      tplPlayer.setConfig(state.tpl, true);
+      tplPlayer.start();
+      const meta = getTemplateMeta(state.tpl.id);
+      gridStats.textContent = meta.id === "knight" ? "Knight 2027 · Live" : `${meta.shortTitle} · Drag 3D`;
+    } else {
+      tplPlayer.stop();
+      if (!state.sourceEl) {
+        loadDemoEye();
+      } else {
+        computeAndRender(true);
+      }
+    }
+  }
+
+  // ---------- Template Picker & Controls ----------
+
+  function getTemplateMeta(id) {
+    return WT.TEMPLATE_META.find((m) => m.id === id) || WT.TEMPLATE_META[0];
+  }
+
+  function renderTemplateCards() {
+    tplGrid.innerHTML = "";
+    WT.TEMPLATE_META.forEach((meta) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "tpl-card" + (meta.id === state.tpl.id ? " active" : "");
+      btn.dataset.tpl = meta.id;
+      btn.style.setProperty("--tpl-accent", meta.accent);
+      btn.innerHTML = `
+        <div class="tpl-card-head">
+          <span class="tpl-dot"></span>
+          <span class="tpl-name">${meta.shortTitle}</span>
+        </div>
+        <span class="tpl-sub">${meta.desc}</span>
+      `;
+      tplGrid.appendChild(btn);
+    });
+  }
+
+  function syncTemplateFields() {
+    const meta = getTemplateMeta(state.tpl.id);
+    tplDesc.textContent =
+      meta.id === "knight"
+        ? meta.desc
+        : `${meta.desc}. Drag on the canvas to rotate in 3D.`;
+
+    tplName.value = state.tpl.name;
+    tplSince.value = state.tpl.since;
+    tplWords.value = state.tpl.words;
+    tplLetter.value = state.tpl.letter;
+    tplLine1.value = state.tpl.line1;
+    tplLine2.value = state.tpl.line2;
+    tplLine3.value = state.tpl.line3;
+
+    const f = meta.promptFields;
+    tplWordsWrap.hidden = !f.includes("words");
+    tplLetterWrap.hidden = !f.includes("letter");
+    tplLine1Wrap.hidden = !f.includes("line1") && meta.id !== "words";
+    tplLine2Wrap.hidden = !f.includes("line2");
+    tplLine3Wrap.hidden = !f.includes("line3");
+
+    tplGrid.querySelectorAll(".tpl-card").forEach((c) => {
+      c.classList.toggle("active", c.dataset.tpl === meta.id);
+    });
+  }
+
+  function selectTemplate(id, applyDefaults = true) {
+    const meta = getTemplateMeta(id);
+    state.tpl.id = meta.id;
+    if (applyDefaults) {
+      state.tpl.words = meta.defaults.words;
+      state.tpl.line1 = meta.defaults.line1;
+      state.tpl.line2 = meta.defaults.line2;
+      state.tpl.line3 = meta.defaults.line3;
+      state.tpl.letter = meta.defaults.letter;
+    }
+    syncTemplateFields();
+    if (state.activeApp === "templates") {
+      tplPlayer.setConfig(state.tpl, true);
+      gridStats.textContent =
+        meta.id === "knight" ? "Knight 2027 · Live" : `${meta.shortTitle} · Drag 3D`;
+    }
+  }
+
+  // ---------- ASCII Engine ----------
 
   function stopReveal() {
     if (state.revealRaf) {
@@ -138,7 +316,6 @@
   function playReveal(frame) {
     if (!frame) return;
     stopReveal();
-
     const mode = state.settings.reveal || "none";
     const opts = getRenderOptions({ includeCaption: false });
 
@@ -146,20 +323,17 @@
       Engine.renderFrameToCanvas(canvas, frame, opts, 1, "none");
       return;
     }
-
     if (mode === "zoom") {
       Engine.renderFrameToCanvas(canvas, frame, opts, 1, "none");
-      void canvas.offsetWidth; // trigger reflow
+      void canvas.offsetWidth;
       canvas.classList.add("anim-zoom");
       return;
     }
 
     const duration = mode === "type" ? 1900 : 1200;
     const start = performance.now();
-
-    function step(now) {
+    const step = (now) => {
       const rawT = Math.min(1, (now - start) / duration);
-      // Smooth cubic ease-out
       const t = 1 - Math.pow(1 - rawT, 2.3);
       Engine.renderFrameToCanvas(canvas, frame, opts, t, mode);
       if (rawT < 1) {
@@ -167,32 +341,13 @@
       } else {
         state.revealRaf = null;
       }
-    }
-
+    };
     state.revealRaf = requestAnimationFrame(step);
   }
 
-  function updateStats(frame) {
-    if (!frame) {
-      gridStats.textContent = "—";
-      return;
-    }
+  function updateAsciiStats(frame) {
+    if (!frame) return;
     gridStats.textContent = `${frame.cols} × ${frame.rows} chars`;
-  }
-
-  function updateViewerCaption() {
-    const hasNote = Boolean(state.settings.note.trim() || state.settings.from.trim());
-    if (state.mode === "viewer" && hasNote) {
-      viewerNoteText.textContent = state.settings.note.trim();
-      viewerFromText.textContent = state.settings.from.trim()
-        ? `— ${state.settings.from.trim()}`
-        : "";
-      viewerNoteText.hidden = !state.settings.note.trim();
-      viewerFromText.hidden = !state.settings.from.trim();
-      viewerMessageOverlay.hidden = false;
-    } else {
-      viewerMessageOverlay.hidden = true;
-    }
   }
 
   function applyPaletteFrameBg() {
@@ -200,12 +355,9 @@
     canvasFrame.style.background = palette.bg;
   }
 
-  // ---------- Conversion ----------
-
   function computeAndRender(withReveal = false) {
-    if (!state.sourceEl || !state.sourceW || !state.sourceH) return;
+    if (state.activeApp !== "ascii" || !state.sourceEl) return;
     applyPaletteFrameBg();
-
     const frame = Engine.convertSourceToAscii(
       state.sourceEl,
       state.sourceW,
@@ -213,13 +365,10 @@
       state.settings
     );
     if (!frame) return;
-
     state.currentFrame = frame;
-    updateStats(frame);
-
-    if (withReveal) {
-      playReveal(frame);
-    } else {
+    updateAsciiStats(frame);
+    if (withReveal) playReveal(frame);
+    else {
       stopReveal();
       Engine.renderFrameToCanvas(canvas, frame, getRenderOptions(), 1, "none");
     }
@@ -229,7 +378,7 @@
   function startVideoLoop() {
     stopVideoLoop();
     const tick = (now) => {
-      if (state.sourceType !== "video") return;
+      if (state.sourceType !== "video" || state.activeApp !== "ascii") return;
       if (!sourceVideo.paused && !sourceVideo.ended && sourceVideo.readyState >= 2) {
         if (now - videoLastTime >= 42) {
           videoLastTime = now;
@@ -258,9 +407,7 @@
     state.sourceEl = demoCanvas;
     state.sourceW = demoCanvas.width;
     state.sourceH = demoCanvas.height;
-    state.sourceLabel = "Demo Eye";
     sourceBadge.textContent = "Demo Eye";
-
     computeAndRender(true);
   }
 
@@ -268,20 +415,19 @@
     if (!file) return;
     const isVideo = file.type.startsWith("video/");
     const isImage = file.type.startsWith("image/");
-
     if (!isVideo && !isImage) {
       showToast("Please upload an image or video file.", "error");
       return;
     }
-
+    if (state.activeApp !== "ascii") {
+      switchApp("ascii");
+    }
     stopVideoLoop();
     if (state.videoUrl) {
       URL.revokeObjectURL(state.videoUrl);
       state.videoUrl = null;
     }
-
-    const label = file.name.length > 22 ? file.name.slice(0, 19) + "…" : file.name;
-    state.sourceLabel = label;
+    const label = file.name.length > 20 ? file.name.slice(0, 17) + "…" : file.name;
     sourceBadge.textContent = label;
 
     if (isImage) {
@@ -318,10 +464,7 @@
         updateVideoToggleUI(true);
         sourceVideo.play().catch(() => {});
         startVideoLoop();
-        showToast("Video playing in ASCII — pause anytime to copy or share!", "success");
-      };
-      sourceVideo.onerror = () => {
-        showToast("Could not play that video format.", "error");
+        showToast("Video playing in ASCII!", "success");
       };
     }
   }
@@ -333,9 +476,12 @@
       : '<polygon points="6,4 20,12 6,20"/>';
   }
 
-  // ---------- High-DPI Export Canvas Helper ----------
+  // ---------- Exports ----------
 
-  function buildExportCanvas() {
+  function getExportCanvas() {
+    if (state.activeApp === "templates") {
+      return canvas;
+    }
     const frame = state.currentFrame;
     if (!frame) return null;
     const off = document.createElement("canvas");
@@ -351,33 +497,27 @@
   }
 
   async function copyImageToClipboard() {
-    const off = buildExportCanvas();
+    const off = getExportCanvas();
     if (!off) return;
-
     try {
       const blob = await new Promise((resolve) => off.toBlob(resolve, "image/png"));
       if (!blob) throw new Error("Blob failed");
-
       if (navigator.clipboard && window.ClipboardItem) {
         await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-        showToast("Image copied to clipboard! Paste it anywhere.", "success");
+        showToast("Image copied to clipboard!", "success");
       } else {
-        throw new Error("Clipboard image API unavailable");
+        throw new Error("Unavailable");
       }
     } catch (_err) {
-      // Graceful fallback: download PNG so the user still gets the image immediately
       downloadPng(off);
-      showToast("Clipboard blocked — downloaded PNG instead!", "success");
+      showToast("Clipboard blocked — saved PNG instead!", "success");
     }
   }
 
-  async function copyTextToClipboard() {
-    const frame = state.currentFrame;
-    if (!frame) return;
-    const text = frame.lines.join("\n");
+  async function copyPlainText(text, successMsg) {
     try {
       await navigator.clipboard.writeText(text);
-      showToast("ASCII text copied!", "success");
+      showToast(successMsg, "success");
     } catch (_err) {
       const ta = document.createElement("textarea");
       ta.value = text;
@@ -387,86 +527,137 @@
       ta.select();
       document.execCommand("copy");
       ta.remove();
-      showToast("ASCII text copied!", "success");
+      showToast(successMsg, "success");
     }
   }
 
-  function downloadPng(existingCanvas = null) {
-    const off = existingCanvas || buildExportCanvas();
+  function handleCopyTextOrPrompt() {
+    if (state.activeApp === "templates") {
+      copyPlainText(WT.buildPromptText(state.tpl), "Template prompt copied!");
+    } else if (state.currentFrame) {
+      copyPlainText(state.currentFrame.lines.join("\n"), "ASCII text copied!");
+    }
+  }
+
+  function downloadPng(existing = null) {
+    const off = existing || getExportCanvas();
     if (!off) return;
     const link = document.createElement("a");
-    link.download = `ascii-art-${Date.now()}.png`;
+    link.download = `${state.activeApp === "templates" ? state.tpl.id : "ascii-art"}-${Date.now()}.png`;
     link.href = off.toDataURL("image/png");
     link.click();
-    if (!existingCanvas) showToast("High-res PNG saved!", "success");
+    if (!existing) showToast("PNG image saved!", "success");
   }
 
   function downloadHtmlCard() {
-    const frame = state.currentFrame;
-    if (!frame) return;
-    const html = Engine.buildStandaloneCardHtml(frame, getRenderOptions());
+    let html;
+    let filename;
+    if (state.activeApp === "templates") {
+      const share = state.latestShareUrl || window.location.href;
+      html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>For ${String(state.tpl.name || "You").replace(/</g, "&lt;")}</title>
+<style>
+  body { margin:0; min-height:100vh; background:#030306; color:#fff; font-family:system-ui,sans-serif; display:grid; place-items:center; text-align:center; padding:24px; }
+  img { max-width:min(92vw, 900px); border-radius:14px; border:1px solid rgba(255,255,255,0.1); box-shadow:0 24px 80px rgba(0,0,0,0.85); }
+  h1 { font-family:Georgia,serif; font-style:italic; font-weight:600; margin:20px 0 8px; }
+  a { display:inline-block; margin-top:12px; padding:10px 20px; border-radius:999px; background:#fff; color:#070709; text-decoration:none; font-weight:600; font-size:13px; }
+</style>
+</head>
+<body>
+  <div>
+    <img src="${canvas.toDataURL("image/png")}" alt="Word Bouquet" />
+    <h1>${String(state.tpl.name || "For You").replace(/</g, "&lt;")}</h1>
+    <p style="opacity:0.7;font-family:monospace;font-size:12px">${String(state.tpl.line1 || "").replace(/</g, "&lt;")}</p>
+    <a href="${share}">Open Live Interactive Version</a>
+  </div>
+</body>
+</html>`;
+      filename = `my-${state.tpl.id}-card.html`;
+    } else if (state.currentFrame) {
+      html = Engine.buildStandaloneCardHtml(state.currentFrame, getRenderOptions());
+      filename = `ascii-card-${Date.now()}.html`;
+    } else {
+      return;
+    }
+
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.download = `ascii-card-${Date.now()}.html`;
+    link.download = filename;
     link.href = url;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast("Standalone HTML card saved — share it anywhere!", "success");
+    showToast("Standalone HTML card saved!", "success");
   }
 
-  // ---------- Share Link Generation ----------
+  // ---------- Share Modal ----------
 
   async function generateShareLink() {
-    if (!state.currentFrame) return;
-
-    const compact = chkCompactShare.checked;
-    let frameToEncode = state.currentFrame;
-
-    // For compact shareable links (safe for WhatsApp/Instagram), re-sample at balanced resolution
-    if (compact && state.sourceEl && state.sourceW && state.sourceH) {
-      const maxCols = state.settings.colorMode === "rgb" ? 68 : 96;
-      if (state.settings.cols > maxCols) {
-        frameToEncode = Engine.convertSourceToAscii(
-          state.sourceEl,
-          state.sourceW,
-          state.sourceH,
-          { ...state.settings, cols: maxCols }
-        );
-      }
-    }
-
+    const base = window.location.href.split("#")[0];
     shareSizePill.textContent = "Generating…";
     shareSizePill.className = "pill";
 
-    const token = await Codec.encodePayload(frameToEncode, state.settings);
-    const base = window.location.href.split("#")[0];
-    const url = `${base}#s=${token}`;
-    state.latestShareUrl = url;
-    shareUrlInput.value = url;
-
-    const kb = (url.length / 1024).toFixed(1);
-    if (url.length <= 6500) {
-      shareSizePill.textContent = `Ready · ${kb} KB (${frameToEncode.cols}×${frameToEncode.rows})`;
-      shareSizePill.className = "pill";
-      shareHint.innerHTML =
-        'Compressed privately inside the link hash (<code>#s=...</code>). Works on GitHub Pages with zero server!';
-    } else if (url.length <= 24000) {
-      shareSizePill.textContent = `Medium · ${kb} KB (${frameToEncode.cols}×${frameToEncode.rows})`;
-      shareSizePill.className = "pill warn";
-      shareHint.innerHTML =
-        'Works great in browsers &amp; Telegram. Tip: switch to <strong>Mono</strong> or enable <strong>Shorten link</strong> for shorter WhatsApp/IG links.';
+    if (state.activeApp === "templates") {
+      compactShareWrap.hidden = true;
+      const token = await Codec.encodeTemplate(state.tpl);
+      const url = `${base}#t=${token}`;
+      state.latestShareUrl = url;
+      shareUrlInput.value = url;
+      promptOutput.value = WT.buildPromptText(state.tpl);
+      shareSizePill.textContent = `Tiny Link · ${url.length} chars (Never expires)`;
+      shareHint.textContent =
+        "Recipients see a splash screen with their name & an Open button before the animation blooms!";
     } else {
-      shareSizePill.textContent = `Large · ${kb} KB`;
-      shareSizePill.className = "pill warn";
-      shareHint.innerHTML =
-        'This link is quite long for some chat apps. Try <strong>Mono</strong>, enable <strong>Shorten link</strong>, or send the <strong>HTML Card</strong> file directly!';
+      compactShareWrap.hidden = false;
+      if (!state.currentFrame) return;
+      let frameToEncode = state.currentFrame;
+      if (chkCompactShare.checked && state.sourceEl && state.sourceW && state.sourceH) {
+        const maxCols = state.settings.colorMode === "rgb" ? 68 : 96;
+        if (state.settings.cols > maxCols) {
+          frameToEncode = Engine.convertSourceToAscii(
+            state.sourceEl,
+            state.sourceW,
+            state.sourceH,
+            { ...state.settings, cols: maxCols }
+          );
+        }
+      }
+      const token = await Codec.encodePayload(frameToEncode, state.settings);
+      const url = `${base}#s=${token}`;
+      state.latestShareUrl = url;
+      shareUrlInput.value = url;
+      promptOutput.value = [
+        `ASCII Studio Export (${frameToEncode.cols}×${frameToEncode.rows})`,
+        state.settings.note ? `Note: ${state.settings.note}` : null,
+        state.settings.from ? `From: ${state.settings.from}` : null,
+        `Share URL: ${url}`,
+      ]
+        .filter(Boolean)
+        .join("\n");
+      const kb = (url.length / 1024).toFixed(1);
+      shareSizePill.textContent = `Ready · ${kb} KB (${frameToEncode.cols}×${frameToEncode.rows})`;
+      shareSizePill.className = url.length <= 6500 ? "pill" : "pill warn";
+      shareHint.textContent =
+        "Compressed privately inside the URL hash (#s=...). Works forever on GitHub Pages with zero server.";
     }
 
     btnNativeShare.hidden = !navigator.share;
   }
 
+  function setModalTab(tab) {
+    const isLink = tab === "link";
+    mtabLink.classList.toggle("active", isLink);
+    mtabPrompt.classList.toggle("active", !isLink);
+    mpanelLink.hidden = !isLink;
+    mpanelPrompt.hidden = isLink;
+  }
+
   async function openShareModal() {
+    setModalTab("link");
     shareModal.hidden = false;
     await generateShareLink();
   }
@@ -475,25 +666,17 @@
     shareModal.hidden = true;
   }
 
-  async function copyShareUrl() {
-    if (!state.latestShareUrl) return;
-    try {
-      await navigator.clipboard.writeText(state.latestShareUrl);
-      showToast("Shareable link copied!", "success");
-    } catch (_err) {
-      shareUrlInput.select();
-      document.execCommand("copy");
-      showToast("Shareable link copied!", "success");
-    }
-  }
-
   // ---------- Recipient Viewer Mode ----------
 
-  function enterViewerMode(decoded) {
-    state.mode = "viewer";
-    document.body.classList.remove("mode-studio");
-    document.body.classList.add("mode-viewer");
+  function enterAsciiViewer(decoded) {
+    state.viewMode = "viewer";
+    state.activeApp = "ascii";
+    document.body.classList.remove("mode-studio", "app-templates");
+    document.body.classList.add("mode-viewer", "app-ascii");
+    tplPlayer.stop();
+    recipientSplash.hidden = true;
     viewerBar.hidden = false;
+    btnViewerSound.hidden = true;
 
     state.currentFrame = decoded.frame;
     state.settings.colorMode = decoded.options.colorMode || "mono";
@@ -503,13 +686,51 @@
     state.settings.from = decoded.options.from || "";
 
     applyPaletteFrameBg();
-    updateViewerCaption();
-    updateStats(decoded.frame);
+    const hasNote = Boolean(state.settings.note.trim() || state.settings.from.trim());
+    viewerNoteText.textContent = state.settings.note.trim();
+    viewerFromText.textContent = state.settings.from.trim() ? `— ${state.settings.from.trim()}` : "";
+    viewerNoteText.hidden = !state.settings.note.trim();
+    viewerFromText.hidden = !state.settings.from.trim();
+    viewerMessageOverlay.hidden = !hasNote;
     playReveal(decoded.frame);
   }
 
+  function enterTemplateViewer(cfg) {
+    state.viewMode = "viewer";
+    state.activeApp = "templates";
+    document.body.classList.remove("mode-studio", "app-ascii");
+    document.body.classList.add("mode-viewer", "app-templates");
+    stopReveal();
+    stopVideoLoop();
+    viewerMessageOverlay.hidden = true;
+    viewerBar.hidden = false;
+    btnViewerSound.hidden = false;
+
+    const meta = getTemplateMeta(cfg.id);
+    state.tpl = {
+      id: meta.id,
+      name: cfg.name || meta.defaults.name,
+      since: cfg.since || "",
+      words: cfg.words || meta.defaults.words,
+      line1: cfg.line1 || meta.defaults.line1,
+      line2: cfg.line2 || meta.defaults.line2,
+      line3: cfg.line3 || meta.defaults.line3,
+      letter: cfg.letter || meta.defaults.letter,
+    };
+
+    canvasFrame.style.background = "#020205";
+    tplPlayer.setConfig(state.tpl, true);
+
+    // Show romantic splash screen first (just like slovami.uz!)
+    splashName.textContent = state.tpl.name || "For You";
+    recipientSplash.hidden = false;
+  }
+
   function exitViewerMode() {
-    state.mode = "studio";
+    chime.stop();
+    syncSoundUI(false);
+    recipientSplash.hidden = true;
+    state.viewMode = "studio";
     document.body.classList.remove("mode-viewer");
     document.body.classList.add("mode-studio");
     viewerBar.hidden = true;
@@ -518,11 +739,17 @@
     if (window.location.hash) {
       history.replaceState(null, "", window.location.pathname + window.location.search);
     }
-    syncControlsToState();
-    loadDemoEye();
+    syncAsciiControls();
+    syncTemplateFields();
+    if (state.activeApp === "templates") {
+      switchApp("templates");
+    } else {
+      switchApp("ascii");
+      loadDemoEye();
+    }
   }
 
-  function syncControlsToState() {
+  function syncAsciiControls() {
     rngCols.value = state.settings.cols;
     valCols.textContent = String(state.settings.cols);
     rngBrightness.value = state.settings.brightness;
@@ -536,35 +763,61 @@
     selReveal.value = state.settings.reveal;
     inputNote.value = state.settings.note;
     inputFrom.value = state.settings.from;
-
-    charsetChips.querySelectorAll(".chip").forEach((b) => {
-      b.classList.toggle("active", b.dataset.charset === state.settings.charset);
-    });
-    colorModeRow.querySelectorAll(".swatch").forEach((b) => {
-      b.classList.toggle("active", b.dataset.color === state.settings.colorMode);
-    });
     customTextWrap.hidden = state.settings.charset !== "custom";
   }
 
-  // ---------- Event Binding ----------
+  // ---------- Bind Events ----------
 
   function bindEvents() {
-    // File upload
+    tabAscii.addEventListener("click", () => switchApp("ascii"));
+    tabTemplates.addEventListener("click", () => switchApp("templates"));
+
+    btnSoundToggle.addEventListener("click", handleSoundToggle);
+    btnViewerSound.addEventListener("click", handleSoundToggle);
+
+    btnSplashOpen.addEventListener("click", () => {
+      recipientSplash.hidden = true;
+      tplPlayer.start();
+      tplPlayer.replay();
+      if (!chime.enabled) syncSoundUI(chime.toggle());
+    });
+
+    // Template picker
+    tplGrid.addEventListener("click", (e) => {
+      const card = e.target.closest(".tpl-card");
+      if (!card) return;
+      selectTemplate(card.dataset.tpl, true);
+    });
+
+    const onTplInput = () => {
+      state.tpl.name = tplName.value;
+      state.tpl.since = tplSince.value;
+      state.tpl.words = tplWords.value;
+      state.tpl.letter = tplLetter.value;
+      state.tpl.line1 = tplLine1.value;
+      state.tpl.line2 = tplLine2.value;
+      state.tpl.line3 = tplLine3.value;
+      tplPlayer.setConfig(state.tpl, false);
+    };
+    [tplName, tplSince, tplWords, tplLetter, tplLine1, tplLine2, tplLine3].forEach((el) =>
+      el.addEventListener("input", onTplInput)
+    );
+
+    // File upload & drag/drop
     fileInput.addEventListener("change", (e) => {
-      if (e.target.files && e.target.files[0]) {
-        handleFile(e.target.files[0]);
-      }
+      if (e.target.files?.[0]) handleFile(e.target.files[0]);
       fileInput.value = "";
     });
 
-    // Drag & drop
     let dragCounter = 0;
     dropZone.addEventListener("dragenter", (e) => {
+      if (state.activeApp !== "ascii") return;
       e.preventDefault();
       dragCounter++;
       dropZone.classList.add("is-dragover");
     });
     dropZone.addEventListener("dragover", (e) => {
+      if (state.activeApp !== "ascii") return;
       e.preventDefault();
     });
     dropZone.addEventListener("dragleave", () => {
@@ -578,12 +831,10 @@
       e.preventDefault();
       dragCounter = 0;
       dropZone.classList.remove("is-dragover");
-      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
-        handleFile(e.dataTransfer.files[0]);
-      }
+      if (e.dataTransfer?.files?.[0]) handleFile(e.dataTransfer.files[0]);
     });
 
-    // Charset chips
+    // ASCII style & tuning
     charsetChips.addEventListener("click", (e) => {
       const btn = e.target.closest(".chip");
       if (!btn) return;
@@ -592,13 +843,10 @@
       customTextWrap.hidden = state.settings.charset !== "custom";
       computeAndRender(false);
     });
-
     customTextInput.addEventListener("input", () => {
       state.settings.customText = customTextInput.value;
       computeAndRender(false);
     });
-
-    // Color mode swatches
     colorModeRow.addEventListener("click", (e) => {
       const btn = e.target.closest(".swatch");
       if (!btn) return;
@@ -606,67 +854,54 @@
       colorModeRow.querySelectorAll(".swatch").forEach((b) => b.classList.toggle("active", b === btn));
       computeAndRender(false);
     });
-
-    // Toggles & sliders
     chkInvert.addEventListener("change", () => {
       state.settings.invert = chkInvert.checked;
       computeAndRender(false);
     });
-
     chkGlow.addEventListener("change", () => {
       state.settings.glow = chkGlow.checked;
       computeAndRender(false);
     });
-
     rngCols.addEventListener("input", () => {
       state.settings.cols = Number(rngCols.value);
       valCols.textContent = rngCols.value;
       computeAndRender(false);
     });
-
     rngBrightness.addEventListener("input", () => {
       state.settings.brightness = Number(rngBrightness.value);
       valBrightness.textContent = rngBrightness.value;
       computeAndRender(false);
     });
-
     rngContrast.addEventListener("input", () => {
       state.settings.contrast = Number(rngContrast.value);
       valContrast.textContent = Number(rngContrast.value).toFixed(2);
       computeAndRender(false);
     });
-
     rngGamma.addEventListener("input", () => {
       state.settings.gamma = Number(rngGamma.value);
       valGamma.textContent = Number(rngGamma.value).toFixed(2);
       computeAndRender(false);
     });
-
     selReveal.addEventListener("change", () => {
       state.settings.reveal = selReveal.value;
       if (state.currentFrame) playReveal(state.currentFrame);
     });
-
-    inputNote.addEventListener("input", () => {
-      state.settings.note = inputNote.value;
-    });
-
-    inputFrom.addEventListener("input", () => {
-      state.settings.from = inputFrom.value;
-    });
+    inputNote.addEventListener("input", () => (state.settings.note = inputNote.value));
+    inputFrom.addEventListener("input", () => (state.settings.from = inputFrom.value));
 
     $("btnResetTune").addEventListener("click", () => {
       Object.assign(state.settings, DEFAULT_TUNE);
-      syncControlsToState();
+      syncAsciiControls();
       computeAndRender(false);
       showToast("Fine tuning reset.");
     });
-
-    // Topbar & Dock actions
     $("btnResetDemo").addEventListener("click", loadDemoEye);
     $("btnFullscreen").addEventListener("click", toggleFullscreen);
+
+    // Stage replay
     $("btnReplayReveal").addEventListener("click", () => {
-      if (state.currentFrame) playReveal(state.currentFrame);
+      if (state.activeApp === "templates") tplPlayer.replay();
+      else if (state.currentFrame) playReveal(state.currentFrame);
     });
     btnVideoToggle.addEventListener("click", () => {
       if (sourceVideo.paused) {
@@ -678,54 +913,67 @@
       }
     });
 
-    // Copy / Download / Share
+    // Export buttons
     $("btnCopyImage").addEventListener("click", copyImageToClipboard);
     $("btnCopyImageDock").addEventListener("click", copyImageToClipboard);
-    $("btnCopyText").addEventListener("click", copyTextToClipboard);
-    $("btnCopyTextDock").addEventListener("click", copyTextToClipboard);
+    btnCopyText.addEventListener("click", handleCopyTextOrPrompt);
+    btnCopyTextDock.addEventListener("click", handleCopyTextOrPrompt);
     $("btnDownloadPng").addEventListener("click", () => downloadPng());
     $("btnDownloadHtml").addEventListener("click", downloadHtmlCard);
 
+    // Share modal
     $("btnShareTop").addEventListener("click", openShareModal);
     $("btnShareMain").addEventListener("click", openShareModal);
     $("btnCloseShare").addEventListener("click", closeShareModal);
     shareModal.addEventListener("click", (e) => {
       if (e.target === shareModal) closeShareModal();
     });
+    mtabLink.addEventListener("click", () => setModalTab("link"));
+    mtabPrompt.addEventListener("click", () => setModalTab("prompt"));
     chkCompactShare.addEventListener("change", generateShareLink);
-    $("btnCopyShareUrl").addEventListener("click", copyShareUrl);
+    $("btnCopyShareUrl").addEventListener("click", () => {
+      if (state.latestShareUrl) copyPlainText(state.latestShareUrl, "Shareable link copied!");
+    });
+    $("btnCopyPrompt").addEventListener("click", () => {
+      copyPlainText(promptOutput.value, "Prompt copied!");
+    });
+    $("btnDownloadPrompt").addEventListener("click", () => {
+      const blob = new Blob([promptOutput.value], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.download = `my-${state.activeApp === "templates" ? state.tpl.id : "ascii"}-prompt.txt`;
+      a.href = url;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
     $("btnOpenPreviewLink").addEventListener("click", () => {
-      if (state.latestShareUrl) {
-        window.open(state.latestShareUrl, "_blank", "noopener");
-      }
+      if (state.latestShareUrl) window.open(state.latestShareUrl, "_blank", "noopener");
     });
     $("btnDownloadCardModal").addEventListener("click", downloadHtmlCard);
     btnNativeShare.addEventListener("click", async () => {
       if (!navigator.share || !state.latestShareUrl) return;
       try {
         await navigator.share({
-          title: state.settings.note || "ASCII Art For You",
-          text: state.settings.note || "Open this link to see something made for you ✨",
+          title: state.activeApp === "templates" ? `For ${state.tpl.name || "You"}` : "ASCII Art For You",
           url: state.latestShareUrl,
         });
       } catch (_err) {
-        // User cancelled share sheet
+        // cancelled
       }
     });
 
-    // Viewer mode actions
+    // Viewer mode controls
     $("btnViewerReplay").addEventListener("click", () => {
-      if (state.currentFrame) playReveal(state.currentFrame);
+      if (state.activeApp === "templates") tplPlayer.replay();
+      else if (state.currentFrame) playReveal(state.currentFrame);
     });
     $("btnViewerCopy").addEventListener("click", copyImageToClipboard);
     $("btnViewerDownload").addEventListener("click", () => downloadPng());
     $("btnCreateOwn").addEventListener("click", exitViewerMode);
 
-    // Keyboard shortcuts
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !shareModal.hidden) {
-        closeShareModal();
-      } else if (
+      if (e.key === "Escape" && !shareModal.hidden) closeShareModal();
+      else if (
         (e.key === "f" || e.key === "F") &&
         document.activeElement.tagName !== "INPUT" &&
         document.activeElement.tagName !== "TEXTAREA" &&
@@ -734,46 +982,47 @@
         toggleFullscreen();
       }
     });
-
-    // React to hash navigation (e.g. clicking a link on the same tab)
     window.addEventListener("hashchange", checkHashAndBoot);
   }
 
   function toggleFullscreen() {
-    if (!document.fullscreenElement) {
-      canvasFrame.requestFullscreen?.().catch(() => {});
-    } else {
-      document.exitFullscreen?.().catch(() => {});
-    }
+    if (!document.fullscreenElement) canvasFrame.requestFullscreen?.().catch(() => {});
+    else document.exitFullscreen?.().catch(() => {});
   }
-
-  // ---------- Boot / Hydration ----------
 
   async function checkHashAndBoot() {
     const hash = window.location.hash || "";
-    if (hash.startsWith("#s=")) {
-      const token = hash.slice(3);
+    if (hash.startsWith("#t=")) {
       try {
-        const decoded = await Codec.decodePayload(token);
+        const cfg = await Codec.decodeTemplate(hash.slice(3));
+        if (cfg) {
+          enterTemplateViewer(cfg);
+          return;
+        }
+      } catch (err) {
+        console.warn("Failed to decode template link:", err);
+        showToast("This template link appears incomplete.", "error");
+      }
+    }
+    if (hash.startsWith("#s=")) {
+      try {
+        const decoded = await Codec.decodePayload(hash.slice(3));
         if (decoded) {
-          enterViewerMode(decoded);
+          enterAsciiViewer(decoded);
           return;
         }
       } catch (err) {
         console.warn("Failed to decode share link:", err);
-        showToast("This share link appears incomplete or corrupted.", "error");
+        showToast("This share link appears incomplete.", "error");
       }
     }
 
-    if (state.mode !== "studio") {
-      exitViewerMode();
-      return;
-    }
-
-    syncControlsToState();
+    syncAsciiControls();
+    syncTemplateFields();
     loadDemoEye();
   }
 
+  renderTemplateCards();
   bindEvents();
   checkHashAndBoot();
 })();

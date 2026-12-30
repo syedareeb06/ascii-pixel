@@ -1,8 +1,9 @@
 /**
  * codec.js — Self-contained URL hash encoder / decoder for ASCII Studio.
- * Stores rendered ASCII lines, optional compact RGB colors (quantized to 12-bit hex),
- * visual styling, and an optional romantic dedication note right inside `#s=...`.
- * Zero backend required — works natively on GitHub Pages and offline!
+ * Supports:
+ *   #s=...  → Compressed Photo/Video ASCII frame + RGB colors + styling + note
+ *   #t=...  → Ultra-compact Word-Art Template payload (name, date, words, lines, template)
+ * Zero backend required — links never expire and work natively on GitHub Pages!
  */
 (function (global) {
   "use strict";
@@ -49,11 +50,6 @@
     return new Uint8Array(out);
   }
 
-  /**
-   * Compact RGB packing: 12-bit color per non-space cell (4 bits R, G, B -> 2 bytes per cell?)
-   * Better: 15-bit or 12-bit packed into a compact hex string (3 chars per non-space cell),
-   * which deflate-raw compresses dramatically because adjacent pixels share similar colors!
-   */
   function packColors12(lines, colors) {
     if (!colors || !colors.length) return "";
     let out = "";
@@ -104,6 +100,40 @@
     return colors;
   }
 
+  async function encodeJson(obj) {
+    const rawBytes = new TextEncoder().encode(JSON.stringify(obj));
+    if (hasCompression && rawBytes.length > 260) {
+      try {
+        const compressed = await deflateBytes(rawBytes);
+        if (compressed.length < rawBytes.length) {
+          return "z." + bytesToBase64Url(compressed);
+        }
+      } catch (_err) {
+        // Fallback below
+      }
+    }
+    return "j." + bytesToBase64Url(rawBytes);
+  }
+
+  async function decodeJson(token) {
+    if (!token || typeof token !== "string") return null;
+    const dot = token.indexOf(".");
+    if (dot !== 1) return null;
+    const mode = token[0];
+    const body = token.slice(2);
+    const bytes = base64UrlToBytes(body);
+    let rawBytes = bytes;
+    if (mode === "z") {
+      if (!hasCompression) {
+        throw new Error("This browser cannot decompress this link.");
+      }
+      rawBytes = await inflateBytes(bytes);
+    } else if (mode !== "j") {
+      return null;
+    }
+    return JSON.parse(new TextDecoder().decode(rawBytes));
+  }
+
   async function encodePayload(frame, options) {
     const payload = {
       v: 1,
@@ -116,56 +146,21 @@
       n: (options.note || "").trim(),
       f: (options.from || "").trim(),
     };
-
     if (options.colorMode === "rgb" && frame.colors) {
       payload.rgb = packColors12(frame.lines, frame.colors);
     }
-
-    const json = JSON.stringify(payload);
-    const rawBytes = new TextEncoder().encode(json);
-
-    if (hasCompression) {
-      try {
-        const compressed = await deflateBytes(rawBytes);
-        return "z." + bytesToBase64Url(compressed);
-      } catch (_err) {
-        // Fallback below
-      }
-    }
-    return "j." + bytesToBase64Url(rawBytes);
+    return encodeJson(payload);
   }
 
   async function decodePayload(token) {
-    if (!token || typeof token !== "string") return null;
-    const dot = token.indexOf(".");
-    if (dot !== 1) return null;
-    const mode = token[0];
-    const body = token.slice(2);
-    const bytes = base64UrlToBytes(body);
-    let rawBytes = bytes;
-
-    if (mode === "z") {
-      if (!hasCompression) {
-        throw new Error("This browser cannot decompress this link.");
-      }
-      rawBytes = await inflateBytes(bytes);
-    } else if (mode !== "j") {
-      return null;
-    }
-
-    const json = new TextDecoder().decode(rawBytes);
-    const data = JSON.parse(json);
-    if (!data || !Array.isArray(data.lines) || !data.lines.length) {
-      return null;
-    }
-
+    const data = await decodeJson(token);
+    if (!data || !Array.isArray(data.lines) || !data.lines.length) return null;
     const frame = {
       cols: Number(data.cols) || data.lines[0].length,
       rows: Number(data.rows) || data.lines.length,
       lines: data.lines,
       colors: data.rgb ? unpackColors12(data.lines, data.rgb) : null,
     };
-
     return {
       frame,
       options: {
@@ -178,9 +173,44 @@
     };
   }
 
+  async function encodeTemplate(config) {
+    const payload = {
+      t: config.id || "words",
+      nm: (config.name || "").trim(),
+      dt: (config.since || "").trim(),
+      w: (config.words || "").trim(),
+      l1: (config.line1 || "").trim(),
+      l2: (config.line2 || "").trim(),
+      l3: (config.line3 || "").trim(),
+      lt: (config.letter || "").trim(),
+    };
+    // Drop empty keys so shared links stay ultra-short!
+    Object.keys(payload).forEach((k) => {
+      if (payload[k] === "") delete payload[k];
+    });
+    return encodeJson(payload);
+  }
+
+  async function decodeTemplate(token) {
+    const data = await decodeJson(token);
+    if (!data || !data.t) return null;
+    return {
+      id: data.t,
+      name: data.nm || "",
+      since: data.dt || "",
+      words: data.w || "",
+      line1: data.l1 || "",
+      line2: data.l2 || "",
+      line3: data.l3 || "",
+      letter: data.lt || "",
+    };
+  }
+
   global.AsciiCodec = {
     encodePayload,
     decodePayload,
+    encodeTemplate,
+    decodeTemplate,
     hasCompression,
   };
 })(window);
