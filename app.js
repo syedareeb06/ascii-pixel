@@ -1131,24 +1131,38 @@
       }
     }) || { mime: "", ext: "webm" };
 
-    const durVal = selVideoDuration?.value || "auto";
+    const durVal = selVideoDuration?.value ?? "auto";
+    const isManual = durVal === "0";
     const sec = durVal === "auto"
       ? (isTpl ? getTemplateDurationSec(state.tpl.id) : getTransitionDurationSec(state.settings.reveal))
-      : Math.max(3, Math.min(20, Number(durVal) || 6));
+      : isManual
+      ? 0
+      : Math.max(3, Math.min(600, Number(durVal) || 10));
     const displaySec = Math.ceil(sec);
+
+    const fmtTime = (s) => {
+      const m = Math.floor(s / 60);
+      const r = Math.floor(s % 60);
+      return m > 0 ? `${m}:${String(r).padStart(2, "0")}` : `${r}s`;
+    };
 
     // Restart animation cleanly from frame 0
     if (isTpl) {
       if (!isEmbeddedTemplate(state.tpl.id)) {
         tplPlayer.replay();
       }
-      showToast(`Recording ${displaySec}s video of ${getTemplateMeta(state.tpl.id).shortTitle}…`);
+      showToast(
+        isManual
+          ? `Recording ${getTemplateMeta(state.tpl.id).shortTitle} — click Stop anytime to save!`
+          : `Recording ${fmtTime(displaySec)} video of ${getTemplateMeta(state.tpl.id).shortTitle}…`
+      );
     } else {
       playReveal(state.currentFrame);
+      if (isManual) showToast("Recording live — click Stop anytime to save!");
     }
 
     state.isRecording = true;
-    setRecordingUi(true, `Rec ${displaySec}s…`);
+    setRecordingUi(true, isManual ? "Stop · 0s" : `Stop · ${fmtTime(displaySec)}`);
     Sounds?.play("clasp");
 
     requestAnimationFrame(() => {
@@ -1187,9 +1201,12 @@
         return;
       }
 
+      // Smart bitrate: crisp 4.2 Mbps for short reels, balanced 2.5 Mbps for 1–10 min videos
+      const bitrate = isManual || sec >= 60 ? 2500000 : 4200000;
       const opts = picked.mime
-        ? { mimeType: picked.mime, videoBitsPerSecond: 4200000 }
-        : { videoBitsPerSecond: 4200000 };
+        ? { mimeType: picked.mime, videoBitsPerSecond: bitrate }
+        : { videoBitsPerSecond: bitrate };
+      const startedAt = performance.now();
       let recorder;
       try {
         recorder = new MediaRecorder(stream, opts);
@@ -1207,6 +1224,7 @@
         if (activeMirrorRaf) { cancelAnimationFrame(activeMirrorRaf); activeMirrorRaf = null; }
         if (activeCountTimer) { clearInterval(activeCountTimer); activeCountTimer = null; }
         if (activeRecordTimer) { clearTimeout(activeRecordTimer); activeRecordTimer = null; }
+        const actualSec = Math.max(0.5, (performance.now() - startedAt) * 0.001);
         state.isRecording = false;
         setRecordingUi(false);
 
@@ -1229,9 +1247,11 @@
         a.href = url;
         a.click();
 
-        const kb = (blob.size / 1024).toFixed(0);
+        const sizeLabel = blob.size >= 1024 * 1024
+          ? `${(blob.size / (1024 * 1024)).toFixed(1)} MB`
+          : `${(blob.size / 1024).toFixed(0)} KB`;
         if (videoModalMeta) {
-          videoModalMeta.textContent = `${sec.toFixed(1)}s ${picked.ext.toUpperCase()} · ${kb} KB · Downloaded automatically! Preview or share below.`;
+          videoModalMeta.textContent = `${fmtTime(actualSec)} ${picked.ext.toUpperCase()} · ${sizeLabel} · Downloaded automatically! Preview or share below.`;
         }
         if (recordedVideoPreview) {
           recordedVideoPreview.src = url;
@@ -1246,19 +1266,27 @@
           FX?.sweepBorderGlow(videoModal.querySelector(".modal"));
         }
         Sounds?.play("confetti");
-        showToast(`Full transition video downloaded (${picked.ext.toUpperCase()})!`, "success");
+        showToast(`Video downloaded (${fmtTime(actualSec)} · ${picked.ext.toUpperCase()})!`, "success");
       };
 
-      recorder.start(120);
-      let remain = displaySec;
-      activeCountTimer = setInterval(() => {
-        remain--;
-        if (remain > 0) setRecordingUi(true, `Rec ${remain}s…`);
-        else { clearInterval(activeCountTimer); activeCountTimer = null; }
-      }, 1000);
-      activeRecordTimer = setTimeout(() => {
-        stopActiveRecording();
-      }, Math.round(sec * 1000) + 180);
+      recorder.start(500);
+      if (isManual) {
+        let elapsed = 0;
+        activeCountTimer = setInterval(() => {
+          elapsed++;
+          setRecordingUi(true, `Stop · ${fmtTime(elapsed)}`);
+        }, 1000);
+      } else {
+        let remain = displaySec;
+        activeCountTimer = setInterval(() => {
+          remain--;
+          if (remain > 0) setRecordingUi(true, `Stop · ${fmtTime(remain)}`);
+          else { clearInterval(activeCountTimer); activeCountTimer = null; }
+        }, 1000);
+        activeRecordTimer = setTimeout(() => {
+          stopActiveRecording();
+        }, Math.round(sec * 1000) + 180);
+      }
     });
   }
 
