@@ -10,11 +10,17 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261230e" />
-  <link rel="stylesheet" href="studio-fx.css?v=20261230e" />
+  <link rel="stylesheet" href="style.css?v=20261230f" />
+  <link rel="stylesheet" href="studio-fx.css?v=20261230f" />
   <script>
-    // Zero-flash plain gift mode: hide ALL editing UI before first paint for shared links!
+    // Apply saved theme & zero-flash viewer boot BEFORE first paint!
     (function () {
+      try {
+        var saved = localStorage.getItem("ascii-studio-theme");
+        if (saved === "light" || saved === "dark") {
+          document.documentElement.setAttribute("data-theme", saved);
+        }
+      } catch (_e) {}
       var h = location.hash || "";
       var q = location.search || "";
       if (h.startsWith("#s=") || h.startsWith("#t=") || /[?&](s|t)=/.test(q)) {
@@ -70,6 +76,9 @@
       <button type="button" class="btn btn-primary" id="btnShareTop">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
         <span>Share Link</span>
+      </button>
+      <button type="button" class="btn btn-ghost icon-only-btn" id="btnThemeToggle" title="Switch Day / Night theme" aria-label="Switch Day / Night theme">
+        <svg id="themeIcon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>
       </button>
     </div>
   </header>
@@ -170,8 +179,9 @@
     <!-- Mobile Drawer Backdrop -->
     <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
 
-    <!-- Right Controls Sidebar (Collapsible / Sliding Drawer) -->
+    <!-- Right Controls Sidebar (Collapsible, Scrollable & Resizable Drawer) -->
     <aside class="sidebar" id="sidebar" aria-label="Studio controls">
+      <div class="sidebar-resizer" id="sidebarResizer" role="separator" aria-orientation="vertical" aria-label="Drag to resize sidebar" title="Drag to resize (double-click to reset)"></div>
       <div class="sidebar-head">
         <span class="sidebar-head-title">Studio Controls</span>
         <button type="button" class="icon-btn" id="btnCloseSidebar" aria-label="Close controls drawer" title="Hide controls">
@@ -179,6 +189,7 @@
         </button>
       </div>
       <div class="sidebar-scroll">
+        <!-- ...all controls... -->
 
         <!-- ===== PHOTO / VIDEO ASCII CONTROLS ===== -->
         <div id="asciiControls" class="controls-stack">
@@ -609,13 +620,13 @@
   <!-- Toast Container -->
   <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="codec.js?v=20261230e"></script>
-  <script src="ascii-engine.js?v=20261230e"></script>
-  <script src="ascii-reel-animator.js?v=20261230e"></script>
-  <script src="face-bg-processor.js?v=20261230e"></script>
-  <script src="word-templates.js?v=20261230e"></script>
-  <script src="studio-sounds.js?v=20261230e"></script>
-  <script src="studio-fx.js?v=20261230e"></script>
-  <script src="app.js?v=20261230e"></script>
+  <script src="codec.js?v=20261230f"></script>
+  <script src="ascii-engine.js?v=20261230f"></script>
+  <script src="ascii-reel-animator.js?v=20261230f"></script>
+  <script src="face-bg-processor.js?v=20261230f"></script>
+  <script src="word-templates.js?v=20261230f"></script>
+  <script src="studio-sounds.js?v=20261230f"></script>
+  <script src="studio-fx.js?v=20261230f"></script>
+  <script src="app.js?v=20261230f"></script>
 </body>
 </html>

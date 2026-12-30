@@ -34,6 +34,9 @@
   const btnToggleSidebar = $("btnToggleSidebar");
   const btnCloseSidebar = $("btnCloseSidebar");
   const sidebarBackdrop = $("sidebarBackdrop");
+  const sidebarResizer = $("sidebarResizer");
+  const btnThemeToggle = $("btnThemeToggle");
+  const themeIcon = $("themeIcon");
   const btnShortenUrl = $("btnShortenUrl");
 
   // Topbar mode tabs & sound
@@ -1791,6 +1794,70 @@
       document.body.classList.add("sidebar-closed");
       btnToggleSidebar?.setAttribute("aria-expanded", "false");
     }
+
+    // Resizable sidebar drag handle (saved in localStorage; double-click resets to 360px)
+    const applySidebarWidth = (w) => {
+      const clamped = Math.max(290, Math.min(560, Math.round(w)));
+      document.documentElement.style.setProperty("--sidebar-w", `${clamped}px`);
+      try { localStorage.setItem("ascii-studio-sidebar-w", String(clamped)); } catch (_e) {}
+    };
+    try {
+      const savedW = Number(localStorage.getItem("ascii-studio-sidebar-w"));
+      if (savedW >= 290 && savedW <= 560) {
+        document.documentElement.style.setProperty("--sidebar-w", `${savedW}px`);
+      }
+    } catch (_e) {}
+
+    if (sidebarResizer) {
+      let dragging = false;
+      sidebarResizer.addEventListener("pointerdown", (e) => {
+        if (window.matchMedia?.("(max-width: 1020px)").matches) return;
+        e.preventDefault();
+        dragging = true;
+        document.body.classList.add("is-resizing-sidebar");
+        sidebarResizer.setPointerCapture?.(e.pointerId);
+      });
+      sidebarResizer.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        applySidebarWidth(window.innerWidth - e.clientX);
+      });
+      const stopDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        document.body.classList.remove("is-resizing-sidebar");
+      };
+      sidebarResizer.addEventListener("pointerup", stopDrag);
+      sidebarResizer.addEventListener("pointercancel", stopDrag);
+      sidebarResizer.addEventListener("dblclick", () => {
+        applySidebarWidth(360);
+        Sounds?.play("tink");
+        showToast("Sidebar width reset to default.");
+      });
+    }
+
+    // Day / Night Theme Toggle (top-right button, persisted in localStorage)
+    const syncThemeIcon = (theme) => {
+      if (!themeIcon) return;
+      if (theme === "light") {
+        // Moon icon (click to switch back to Night mode)
+        themeIcon.innerHTML = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+        btnThemeToggle?.setAttribute("title", "Switch to Night (Dark) mode");
+      } else {
+        // Sun icon (click to switch to Day / Bright mode)
+        themeIcon.innerHTML = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/>';
+        btnThemeToggle?.setAttribute("title", "Switch to Day (Bright) mode");
+      }
+    };
+    const currentTheme = document.documentElement.getAttribute("data-theme") || "dark";
+    syncThemeIcon(currentTheme);
+    btnThemeToggle?.addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", next);
+      try { localStorage.setItem("ascii-studio-theme", next); } catch (_e) {}
+      syncThemeIcon(next);
+      Sounds?.play(next === "light" ? "clasp" : "unclasp");
+      FX?.syncTabPill?.();
+    });
 
     btnShortenUrl?.addEventListener("click", async () => {
       if (!state.latestShareUrl) return;
