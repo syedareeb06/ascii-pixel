@@ -1121,115 +1121,359 @@
     }
 
     renderKnight2027(ctx, w, h, elapsed, meta) {
-      drawBackground(ctx, w, h, meta.glow, 0.34);
+      const T = elapsed % 15;
+      const NEW_YEAR = 6.2;
+      const hit =
+        T > NEW_YEAR
+          ? Math.exp(-(T - NEW_YEAR) * 1.4) * clamp((T - NEW_YEAR) / 0.14, 0, 1)
+          : 0;
 
-      const cx = w / 2;
-      // Starry night sky dots
-      const rng = mulberry32(777);
+      // Deep night backdrop with crimson pulse on the year transition
+      ctx.fillStyle = "#040203";
+      ctx.fillRect(0, 0, w, h);
+      const bgGlow = ctx.createRadialGradient(w * 0.48, h * 0.38, 25, w * 0.48, h * 0.38, Math.max(w, h) * 0.62);
+      bgGlow.addColorStop(0, `rgba(170, 26, 78, ${0.42 + hit * 0.32})`);
+      bgGlow.addColorStop(0.5, "rgba(72, 10, 38, 0.28)");
+      bgGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = bgGlow;
+      ctx.fillRect(0, 0, w, h);
+
+      const words = buildWordList(this.config, true);
+      const pickWord = (idx) => words[Math.abs(idx) % words.length].slice(0, 14);
+
+      // Subtle twinkling starfield
+      const starRng = mulberry32(707);
       ctx.save();
-      for (let i = 0; i < 65; i++) {
-        const sx = rng() * w;
-        const sy = rng() * h * 0.65;
-        const tw = 0.35 + 0.65 * Math.abs(Math.sin(elapsed * (0.8 + rng() * 1.4) + i));
-        ctx.fillStyle = `rgba(255,245,235,${tw * 0.6})`;
-        ctx.fillRect(sx, sy, 2, 2);
+      for (let i = 0; i < 110; i++) {
+        const sx = starRng() * w;
+        const sy = starRng() * h * 0.56;
+        const sr = 1 + starRng() * 1.8;
+        const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(T * (0.8 + starRng() * 1.8) + i));
+        ctx.fillStyle = `rgba(255, 232, 244, ${tw * 0.7})`;
+        ctx.fillRect(sx, sy, sr, sr);
       }
       ctx.restore();
 
-      // Morphing giant year 2026 -> 2027 built with word glow
-      const yearT = clamp((elapsed % 8) / 3.6, 0, 1);
-      const show2027 = elapsed % 8 > 3.2;
-      const yearStr = show2027 ? "2027" : "2026";
+      // Giant word-filled year digits with vertical 2026 -> 2027 slide
+      const drawWordDigit = (ch, dx, dy, alpha = 1) => {
+        if (alpha <= 0.01) return;
+        ctx.save();
+        ctx.globalAlpha = clamp(alpha, 0, 1);
+        ctx.font = '800 228px "Inter", system-ui, sans-serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        // Soft luminous fill silhouette
+        ctx.fillStyle = "rgba(218, 128, 162, 0.22)";
+        ctx.shadowColor = `rgba(255, 86, 142, ${0.45 + hit * 0.4})`;
+        ctx.shadowBlur = 22;
+        ctx.fillText(ch, dx, dy);
+        ctx.shadowBlur = 0;
+
+        // Clip repeating word rows inside the numeral
+        ctx.beginPath();
+        ctx.rect(dx - 86, dy - 110, 172, 220);
+        ctx.clip();
+        ctx.strokeStyle = "rgba(255, 220, 235, 0.65)";
+        ctx.lineWidth = 1.4;
+        ctx.strokeText(ch, dx, dy);
+
+        ctx.font = '600 9.5px "JetBrains Mono", monospace';
+        ctx.fillStyle = "rgba(255, 238, 246, 0.92)";
+        for (let r = 0; r < 14; r++) {
+          const ry = dy - 94 + r * 14.5;
+          const rowText = `${pickWord(r * 3)} · ${pickWord(r * 3 + 1)} · ${pickWord(r * 3 + 2)}`;
+          ctx.fillText(rowText, dx, ry);
+        }
+        ctx.restore();
+      };
+
+      const slideT = easeInOutCubic(clamp((T - (NEW_YEAR - 0.5)) / 1.6, 0, 1));
+      const dY = h * 0.31;
+      const dXs = [w * 0.2, w * 0.4, w * 0.6, w * 0.8];
+      drawWordDigit("2", dXs[0], dY, 1);
+      drawWordDigit("0", dXs[1], dY, 1);
+      drawWordDigit("2", dXs[2], dY, 1);
       ctx.save();
-      ctx.font = '800 185px "JetBrains Mono", monospace';
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      const glowPulse = 0.6 + Math.sin(elapsed * 2) * 0.25;
-      ctx.shadowColor = show2027 ? "rgba(245, 196, 81, 0.72)" : "rgba(225, 55, 82, 0.72)";
-      ctx.shadowBlur = 32;
-      ctx.fillStyle = show2027
-        ? `rgba(255, 214, 102, ${0.22 + glowPulse * 0.14})`
-        : `rgba(255, 90, 118, ${0.2 + glowPulse * 0.14})`;
-      ctx.fillText(yearStr, cx, h * 0.36);
-      ctx.lineWidth = 1.6;
-      ctx.strokeStyle = show2027 ? "rgba(255, 224, 130, 0.75)" : "rgba(255, 130, 155, 0.68)";
-      ctx.strokeText(yearStr, cx, h * 0.36);
-      ctx.restore();
-
-      // Stylized armored knight silhouette filled with words
-      const ky = h * 0.52;
-      const wave = Math.sin(elapsed * 2.1) * 14;
-      const word = (this.config.words || "I love you").split(",")[0].trim() || "love";
-
-      // Billowing cape made of glowing crimson text lines
-      for (let r = 0; r < 14; r++) {
-        const t = r / 13;
-        const spread = 50 + t * 145 + wave * t;
-        drawWordLine(
-          ctx,
-          `${word} · ${word} · ${word}`,
-          cx - spread * 0.42,
-          ky - 10 + t * 225,
-          -0.25 + t * 0.12,
-          9.5,
-          t % 2 === 0 ? "rgba(225,58,88,0.68)" : "rgba(180,35,62,0.58)",
-          true,
-          0.85
-        );
-      }
-
-      // Armored shoulders + torso
-      for (let r = 0; r < 10; r++) {
-        const t = r / 9;
-        const rowW = 76 - Math.abs(t - 0.35) * 44;
-        drawWordLine(
-          ctx,
-          word.repeat(4).slice(0, Math.max(8, Math.round(rowW / 4.2))),
-          cx,
-          ky - 20 + r * 20,
-          0,
-          9,
-          r < 4 ? "#e2e8f0" : "#cbd5e1",
-          true,
-          0.95
-        );
-      }
-
-      // Helmet + glowing golden crown + ruby gem
-      drawWordLine(ctx, "████████", cx, ky - 58, 0, 11, "#94a3b8", true, 0.9);
-      drawWordLine(ctx, "▼ ▼ ▼", cx, ky - 86, 0, 17, "#f5c451", true, 1);
-      ctx.save();
-      ctx.fillStyle = "#ff2e63";
-      ctx.shadowColor = "#ff2e63";
-      ctx.shadowBlur = 14;
       ctx.beginPath();
-      ctx.arc(cx, ky - 78, 4.5, 0, Math.PI * 2);
+      ctx.rect(dXs[3] - 95, dY - 125, 190, 250);
+      ctx.clip();
+      drawWordDigit("6", dXs[3], dY - slideT * 240, 1 - slideT * 0.9);
+      drawWordDigit("7", dXs[3], dY + (1 - slideT) * 240, slideT * 0.95 + 0.05);
+      ctx.restore();
+
+      // Meadow horizon grass made of tilted words
+      const grassRng = mulberry32(314);
+      const horizonY = h * 0.6;
+      const grassGrad = ctx.createLinearGradient(0, horizonY - 16, 0, h);
+      grassGrad.addColorStop(0, "rgba(8, 5, 8, 0)");
+      grassGrad.addColorStop(0.25, "rgba(8, 5, 8, 0.92)");
+      grassGrad.addColorStop(1, "rgba(6, 4, 7, 1)");
+      ctx.fillStyle = grassGrad;
+      ctx.fillRect(0, horizonY - 16, w, h - horizonY + 16);
+
+      ctx.save();
+      for (let i = 0; i < 160; i++) {
+        const z = Math.pow(grassRng(), 1.3);
+        const gx = grassRng() * w;
+        const gy = horizonY + z * (h - horizonY - 8);
+        const sway = Math.sin(T * 1.6 - gx * 0.008 + i) * (2 + z * 5) + hit * 8;
+        drawWordLine(
+          ctx,
+          pickWord(i).slice(0, 7),
+          gx + sway,
+          gy,
+          -Math.PI / 2 + (grassRng() - 0.5) * 0.48,
+          6 + z * 6,
+          i % 2 === 0 ? "rgba(95, 132, 126, 0.34)" : "rgba(155, 102, 126, 0.28)",
+          false,
+          0.75
+        );
+      }
+      ctx.restore();
+
+      // Reusable word-petal daisy renderer
+      const drawWordDaisy = (dx, dy, radius, tilt, alpha = 1, rotOffset = 0) => {
+        ctx.save();
+        ctx.translate(dx, dy);
+        ctx.globalAlpha = clamp(alpha, 0, 1);
+        const petals = 9;
+        for (let p = 0; p < petals; p++) {
+          const ang = (p / petals) * Math.PI * 2 + rotOffset;
+          const px = Math.cos(ang) * radius * 0.62;
+          const py = Math.sin(ang) * radius * 0.62 * tilt;
+          drawWordLine(ctx, "love", px, py, ang, Math.max(4.8, radius * 0.22), "#fff2f6", true, 0.94);
+        }
+        ctx.fillStyle = "#ffbe55";
+        ctx.shadowColor = "#ff9d2e";
+        ctx.shadowBlur = Math.max(4, radius * 0.4);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, radius * 0.24, radius * 0.24 * tilt, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      };
+
+      // Background meadow daisies
+      const meadowRng = mulberry32(909);
+      for (let i = 0; i < 42; i++) {
+        const z = Math.pow(meadowRng(), 1.45);
+        const fy = horizonY + 18 + z * (h - horizonY - 40);
+        const fx = meadowRng() * w;
+        const fr = 8 + z * 26;
+        const sw = Math.sin(T * 1.5 - fx * 0.008 + i) * (2 + z * 9) + hit * 10;
+        drawWordDaisy(fx - sw, fy, fr, 0.58 + z * 0.26, 0.55 + z * 0.42, i * 0.4);
+      }
+
+      // Shaded cylindrical word-band helper (gives armor real 3D roundness!)
+      const drawArmorBand = (cx, y, halfW, height, baseRgb, wordOffset, rimBoost = 1) => {
+        ctx.save();
+        const grad = ctx.createLinearGradient(cx - halfW, y, cx + halfW, y);
+        grad.addColorStop(0, "rgba(18, 12, 16, 0.96)");
+        grad.addColorStop(0.28, `rgba(${baseRgb[0]}, ${baseRgb[1]}, ${baseRgb[2]}, 0.42)`);
+        grad.addColorStop(0.5, "rgba(255, 240, 246, 0.24)");
+        grad.addColorStop(0.84, `rgba(${baseRgb[0]}, ${baseRgb[1]}, ${baseRgb[2]}, 0.16)`);
+        grad.addColorStop(1, "rgba(255, 110, 170, 0.42)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.roundRect(cx - halfW, y - height / 2, halfW * 2, height, 6);
+        ctx.fill();
+
+        const cols = Math.max(2, Math.floor((halfW * 2) / 38));
+        for (let c = 0; c < cols; c++) {
+          const nx = cols === 1 ? 0 : (c / (cols - 1)) * 2 - 1;
+          const x = cx + nx * halfW * 0.82;
+          const keyLit = Math.pow(clamp(-nx * 0.72 + 0.45, 0, 1), 1.8);
+          const rim = Math.pow(Math.abs(nx), 4) * 0.55 * rimBoost;
+          const bright = clamp(0.26 + keyLit * 0.85 + rim, 0.2, 1.15);
+          const col = nx > 0.65
+            ? `rgba(255, 130, 182, ${clamp(bright, 0, 1)})`
+            : `rgba(${Math.round(clamp(baseRgb[0] * bright, 0, 255))},${Math.round(clamp(baseRgb[1] * bright, 0, 255))},${Math.round(clamp(baseRgb[2] * bright, 0, 255))},0.96)`;
+          drawWordLine(ctx, pickWord(wordOffset + c).slice(0, 8), x, y, 0, Math.max(6.2, height * 0.52), col, true, 0.95);
+        }
+        ctx.restore();
+      };
+
+      const kx = w * 0.5;
+      const bob = Math.sin(T * 1.3) * 2.5;
+      const gust = 1 + 0.7 * Math.exp(-Math.pow((T - NEW_YEAR - 0.5) / 1.2, 2));
+
+      // Billowing crimson-cream word cape flowing left behind the knight
+      for (let r = 0; r < 16; r++) {
+        const q = r / 15;
+        const startX = kx - 48;
+        const startY = h * 0.4 + q * 118 + bob;
+        const span = 240 + q * 120;
+        const segs = 7;
+        for (let s = 0; s < segs; s++) {
+          const u = s / (segs - 1);
+          const px = startX - span * u;
+          const waveY = Math.sin(u * 5.2 - T * 3.0 + q * 2.4) * 16 * u * gust;
+          const py = startY + u * (q * 115 - 26) + waveY;
+          const foldLit = clamp(0.45 - Math.cos(u * 5.2 - T * 3.0 + q * 2.4) * 0.42, 0.16, 1.05);
+          const edge = r === 0 || r === 15 || s === segs - 1;
+          const col = edge
+            ? "rgba(255, 232, 224, 0.92)"
+            : `rgba(${Math.round(165 + foldLit * 90)},${Math.round(72 + foldLit * 120)},${Math.round(88 + foldLit * 105)},0.88)`;
+          drawWordLine(ctx, pickWord(r * 7 + s).slice(0, 9), px, py, -0.18 + u * 0.06, 8.2, col, true, foldLit);
+        }
+      }
+
+      // Knight armored shoulders + torso + belt
+      const bodyY = h * 0.42 + bob * 0.4;
+      drawArmorBand(kx - 78, bodyY + 18, 36, 26, [235, 206, 218], 12);
+      drawArmorBand(kx + 78, bodyY + 18, 36, 26, [235, 206, 218], 24);
+      for (let r = 0; r < 11; r++) {
+        const t = r / 10;
+        const halfW = 74 - Math.sin(t * Math.PI * 0.72) * 14 + (t > 0.7 ? (t - 0.7) * 110 : 0);
+        const col = t > 0.66 && t < 0.76 ? [255, 160, 148] : [238, 210, 224];
+        drawArmorBand(kx, bodyY + r * 20, halfW, 18, col, r * 5);
+      }
+      // Golden belt buckle
+      ctx.save();
+      ctx.strokeStyle = "#f5c451";
+      ctx.shadowColor = "#f5c451";
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = 2.4;
+      ctx.strokeRect(kx - 16, bodyY + 128, 32, 24);
+      ctx.restore();
+
+      // Cream scarf wrapped around neck
+      for (let s = 0; s < 3; s++) {
+        drawArmorBand(kx, bodyY - 22 + s * 11, 56 - s * 4, 12, [255, 232, 208], 90 + s * 4, 0.4);
+      }
+
+      // Knight helmet + visor + crown + ruby centerpiece
+      const headY = h * 0.31 + bob * 0.9;
+      drawArmorBand(kx, headY, 44, 68, [246, 224, 234], 44, 1.3);
+      // Visor slit
+      ctx.fillStyle = "#020103";
+      ctx.beginPath();
+      ctx.moveTo(kx - 36, headY - 8);
+      ctx.lineTo(kx, headY + 2);
+      ctx.lineTo(kx + 36, headY - 8);
+      ctx.lineTo(kx + 36, headY + 1);
+      ctx.lineTo(kx, headY + 10);
+      ctx.lineTo(kx - 36, headY + 1);
+      ctx.closePath();
+      ctx.fill();
+
+      // Breath holes on helmet cheek plates
+      for (const side of [-1, 1]) {
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 3; c++) {
+            ctx.fillStyle = "#040204";
+            ctx.beginPath();
+            ctx.arc(kx + side * (12 + c * 8), headY + 14 + r * 7, 1.9, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      // Golden spiked crown
+      ctx.save();
+      ctx.fillStyle = "#22120c";
+      ctx.strokeStyle = "#f5c451";
+      ctx.shadowColor = "rgba(255, 198, 92, 0.85)";
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(kx - 46, headY - 30);
+      ctx.lineTo(kx - 48, headY - 62);
+      ctx.lineTo(kx - 28, headY - 42);
+      ctx.lineTo(kx - 16, headY - 68);
+      ctx.lineTo(kx, headY - 46);
+      ctx.lineTo(kx + 16, headY - 68);
+      ctx.lineTo(kx + 28, headY - 42);
+      ctx.lineTo(kx + 48, headY - 62);
+      ctx.lineTo(kx + 46, headY - 30);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Crown pearls + glowing ruby center gem
+      ctx.fillStyle = "#fff2db";
+      for (const px of [-48, -16, 16, 48]) {
+        ctx.beginPath();
+        ctx.arc(kx + px, headY - (Math.abs(px) > 20 ? 64 : 70), 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#ff4d83";
+      ctx.shadowColor = "#ff2d6f";
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.ellipse(kx, headY - 36, 4.5, 6, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      // Daisy held in knight's hand + meadow daisies
-      const meadow = [
-        [0.14, 0.88, 1.0], [0.24, 0.91, 0.85], [0.35, 0.86, 0.9],
-        [0.64, 0.87, 0.92], [0.76, 0.92, 0.85], [0.87, 0.88, 1.0],
-        [0.57, 0.56, 1.05], // held daisy
+      // Raised left armored arm offering a glowing daisy toward the viewer
+      const offerT = easeInOutCubic(clamp((T - 9.1) / 2.6, 0, 1));
+      const handX = kx - 82 - offerT * 42;
+      const handY = bodyY + 116 - offerT * 18;
+      drawArmorBand(kx - 92, bodyY + 64, 24, 22, [235, 206, 218], 66);
+      drawArmorBand(handX, handY, 22 + offerT * 10, 18 + offerT * 8, [246, 224, 234], 72);
+      // Stem + glowing offered daisy
+      const daisyR = 24 + offerT * 28;
+      ctx.save();
+      ctx.strokeStyle = "rgba(130, 190, 168, 0.9)";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(handX - 4, handY + 12);
+      ctx.quadraticCurveTo(handX + 8, handY - 26, handX - 2, handY - daisyR * 1.9);
+      ctx.stroke();
+      ctx.restore();
+      drawWordDaisy(handX - 2, handY - daisyR * 1.9, daisyR, 0.88, 1, Math.sin(T * 1.1) * 0.12);
+
+      // Foreground large parallax daisies
+      const fg = [
+        [0.08, 0.88, 42], [0.2, 0.96, 36], [0.79, 0.94, 40], [0.92, 0.86, 44],
       ];
-      meadow.forEach(([fx, fy, sc], i) => {
-        const dx = fx * w + Math.sin(elapsed * 1.4 + i) * 3;
-        const dy = fy * h;
-        const r = 18 * sc;
-        for (let p = 0; p < 8; p++) {
-          const a = (p / 8) * Math.PI * 2 + elapsed * 0.1;
-          drawWordLine(ctx, "love", dx + Math.cos(a) * r, dy + Math.sin(a) * r, a, 7 * sc, "#fff8ec", true, 0.92);
-        }
-        drawWordLine(ctx, "●", dx, dy, 0, 11 * sc, "#f5c451", true, 1);
+      fg.forEach(([fx, fy, fr], i) => {
+        const sw = Math.sin(T * 1.4 + i * 1.8) * 6 + hit * 10;
+        drawWordDaisy(fx * w - sw, fy * h, fr, 0.72, 0.96, i * 0.7);
       });
 
-      this.drawNameHeader(ctx, w, 54, 1, "#fff6e5");
-      this.drawDaysBadge(ctx, w, 82);
-      const caption = show2027
-        ? (this.config.line2 || "i'll love you in 2027")
-        : (this.config.line1 || "i loved you in 2026");
-      this.drawSpacedText(ctx, caption, cx, h - 30, 14, "#ffe7b3", yearT > 0.08 ? 1 : 0.7);
+      // Soft bottom vignette for caption legibility
+      const vig = ctx.createLinearGradient(0, h * 0.74, 0, h);
+      vig.addColorStop(0, "rgba(0,0,0,0)");
+      vig.addColorStop(1, "rgba(0,0,0,0.72)");
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, h * 0.74, w, h * 0.26);
+
+      // Soft screen flash on 2026 -> 2027 drop
+      if (hit > 0.01) {
+        ctx.fillStyle = `rgba(255, 90, 144, ${hit * 0.09})`;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      this.drawNameHeader(ctx, w, 46, 1, "#fff6e8");
+      this.drawDaysBadge(ctx, w, 74);
+
+      // Typewriter caption lines with glowing pink heart
+      const drawCaption = (text, alpha, typed) => {
+        if (!text || alpha <= 0.01) return;
+        ctx.save();
+        ctx.globalAlpha = clamp(alpha, 0, 1);
+        ctx.font = '400 24px "JetBrains Mono", monospace';
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        const shown = text.slice(0, Math.max(0, typed));
+        ctx.fillStyle = "#ffffff";
+        ctx.shadowColor = "rgba(0,0,0,0.9)";
+        ctx.shadowBlur = 12;
+        ctx.fillText(shown, 42, h - 42);
+        if (typed > text.length + 1) {
+          const hw = ctx.measureText(text).width + 18;
+          ctx.fillStyle = "#ff4d83";
+          ctx.shadowColor = "#ff2d6f";
+          ctx.shadowBlur = 16;
+          ctx.fillText("♥", 42 + hw, h - 42);
+        }
+        ctx.restore();
+      };
+
+      const l1 = this.config.line1 || "i loved you in 2026";
+      const l2 = this.config.line2 || "i’ll love you in 2027";
+      drawCaption(l1, 1 - clamp((T - 5.2) / 0.8, 0, 1), Math.floor((T + 0.6) * 14));
+      drawCaption(l2, clamp((T - 7.3) / 0.35, 0, 1), Math.floor((T - 7.3) * 13));
     }
 
     render(elapsed) {
