@@ -191,6 +191,9 @@
     bgJobId: 0,
     currentFrame: null,
     latestShareUrl: "",
+    directShareUrl: "",
+    directSharePill: "",
+    directShareHint: "",
     settings: {
       charset: "digits",
       customText: "LOVE ",
@@ -1719,11 +1722,14 @@
       const token = await Codec.encodeTemplate(state.tpl);
       const url = `${base}#t=${token}`;
       state.latestShareUrl = url;
+      state.directShareUrl = url;
+      state.directSharePill = `Tiny Link · ${url.length} chars (Never expires)`;
+      state.directShareHint =
+        "Opens straight into a plain, zero-editor gift view with their name & Open button!";
       shareUrlInput.value = url;
       promptOutput.value = WT.buildPromptText(state.tpl);
-      shareSizePill.textContent = `Tiny Link · ${url.length} chars (Never expires)`;
-      shareHint.textContent =
-        "Opens straight into a plain, zero-editor gift view with their name & Open button!";
+      shareSizePill.textContent = state.directSharePill;
+      shareHint.textContent = state.directShareHint;
     } else {
       compactShareWrap.hidden = false;
       if (!state.currentFrame) return;
@@ -1747,6 +1753,7 @@
       });
       const url = `${base}#s=${token}`;
       state.latestShareUrl = url;
+      state.directShareUrl = url;
       shareUrlInput.value = url;
       promptOutput.value = [
         `ASCII Studio Export (${frameToEncode.cols}×${frameToEncode.rows})`,
@@ -1757,10 +1764,12 @@
         .filter(Boolean)
         .join("\n");
       const kb = (url.length / 1024).toFixed(1);
-      shareSizePill.textContent = `Exact Match · ${kb} KB (${frameToEncode.cols}×${frameToEncode.rows})`;
+      state.directSharePill = `Exact Match · ${kb} KB (${frameToEncode.cols}×${frameToEncode.rows})`;
+      state.directShareHint =
+        "Direct link — zero redirect hops, most reliable on mobile. Compressed privately in the URL hash (#s=...).";
+      shareSizePill.textContent = state.directSharePill;
       shareSizePill.className = url.length <= 12000 ? "pill" : "pill warn";
-      shareHint.textContent =
-        "Compressed privately inside the URL hash (#s=...). Works forever on GitHub Pages with zero server.";
+      shareHint.textContent = state.directShareHint;
     }
 
     btnNativeShare.hidden = !navigator.share;
@@ -2007,27 +2016,46 @@
 
     btnShortenUrl?.addEventListener("click", async () => {
       if (!state.latestShareUrl) return;
+      // Toggle back to the direct link if currently showing a shortened is.gd URL
+      if (state.directShareUrl && state.latestShareUrl !== state.directShareUrl) {
+        state.latestShareUrl = state.directShareUrl;
+        shareUrlInput.value = state.directShareUrl;
+        shareSizePill.textContent = state.directSharePill || "Direct Link";
+        shareSizePill.className = state.directShareUrl.length <= 12000 ? "pill" : "pill warn";
+        shareHint.textContent = state.directShareHint || "Direct link — most reliable on mobile.";
+        btnShortenUrl.textContent = "Shorten URL";
+        Sounds?.play("tink");
+        showToast("Switched back to reliable direct link!", "success");
+        return;
+      }
       btnShortenUrl.disabled = true;
       btnShortenUrl.textContent = "Shortening…";
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
       try {
-        const api = `https://is.gd/create.php?format=json&url=${encodeURIComponent(state.latestShareUrl)}`;
-        const res = await fetch(api);
+        const api = `https://is.gd/create.php?format=json&url=${encodeURIComponent(state.directShareUrl || state.latestShareUrl)}`;
+        const res = await fetch(api, controller ? { signal: controller.signal } : undefined);
         const data = await res.json();
         if (data?.shorturl) {
           state.latestShareUrl = data.shorturl;
           shareUrlInput.value = data.shorturl;
-          shareSizePill.textContent = `Short Link · ${data.shorturl.length} chars`;
+          shareSizePill.textContent = `Short Link · ${data.shorturl.length} chars (via is.gd)`;
           shareSizePill.className = "pill";
+          shareHint.textContent =
+            "Shortened via is.gd (adds a redirect hop). If a friend hits a network error on mobile, click 'Use Direct Link' and send that instead.";
           Sounds?.play("confetti");
-          showToast("Short link ready!", "success");
-          btnShortenUrl.textContent = "Shortened!";
+          showToast("Short link ready! Direct link is more reliable on some mobile networks.", "success");
+          btnShortenUrl.disabled = false;
+          btnShortenUrl.textContent = "Use Direct Link";
           return;
         }
         throw new Error(data?.errormessage || "Too long for shortener");
       } catch (_err) {
         btnShortenUrl.disabled = false;
         btnShortenUrl.textContent = "Shorten URL";
-        showToast("Link too long for free shortener — toggle Shorten link or use Save Card!", "error");
+        showToast("Shortener unavailable or link too long — copy the direct link instead (more reliable)!", "error");
+      } finally {
+        if (timer) clearTimeout(timer);
       }
     });
 
