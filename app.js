@@ -76,6 +76,8 @@
   const selVideoDuration = $("selVideoDuration");
   const btnRecordDock = $("btnRecordDock");
   const dockRecordLabel = $("dockRecordLabel");
+  const btnTplRecordSide = $("btnTplRecordSide");
+  const tplRecordSideLabel = $("tplRecordSideLabel");
   const btnViewerVideo = $("btnViewerVideo");
   const viewerVideoLabel = $("viewerVideoLabel");
   const videoModal = $("videoModal");
@@ -984,12 +986,29 @@
   }
 
   function setRecordingUi(active, labelText = "") {
-    [btnDownloadVideo, btnRecordDock, btnViewerVideo].forEach((b) => {
+    [btnDownloadVideo, btnRecordDock, btnTplRecordSide, btnViewerVideo].forEach((b) => {
       b?.classList.toggle("is-recording", active);
     });
     if (btnVideoExportLabel) btnVideoExportLabel.textContent = active ? labelText : "Save Transition Video";
     if (dockRecordLabel) dockRecordLabel.textContent = active ? labelText : "Video";
+    if (tplRecordSideLabel) tplRecordSideLabel.textContent = active ? labelText : "Record Template Video (Full FX)";
     if (viewerVideoLabel) viewerVideoLabel.textContent = active ? labelText : "Save Video";
+  }
+
+  function getTemplateDurationSec(id) {
+    const map = {
+      words: 8.0,
+      heart: 10.0,
+      lilies: 8.0,
+      letter: 10.0,
+      bouquet: 10.0,
+      morpho: 8.0,
+      knight: 10.0,
+      galaxy: 7.0,
+      sakura: 8.0,
+      fireworks: 8.0,
+    };
+    return map[id] || 8.0;
   }
 
   // Exact duration covering the FULL intro → transition → crisp final reveal hold
@@ -1021,8 +1040,13 @@
   let activeRecorder = null;
   let activeRecordTimer = null;
   let activeCountTimer = null;
+  let activeMirrorRaf = null;
 
   function stopActiveRecording() {
+    if (activeMirrorRaf) {
+      cancelAnimationFrame(activeMirrorRaf);
+      activeMirrorRaf = null;
+    }
     if (activeCountTimer) {
       clearInterval(activeCountTimer);
       activeCountTimer = null;
@@ -1109,17 +1133,16 @@
 
     const durVal = selVideoDuration?.value || "auto";
     const sec = durVal === "auto"
-      ? (isTpl ? 6.0 : getTransitionDurationSec(state.settings.reveal))
+      ? (isTpl ? getTemplateDurationSec(state.tpl.id) : getTransitionDurationSec(state.settings.reveal))
       : Math.max(3, Math.min(20, Number(durVal) || 6));
     const displaySec = Math.ceil(sec);
 
     // Restart animation cleanly from frame 0
     if (isTpl) {
-      if (isEmbeddedTemplate(state.tpl.id)) {
-        // Record live from the already-loaded iframe canvas (or gently replay for built-in player)
-      } else {
+      if (!isEmbeddedTemplate(state.tpl.id)) {
         tplPlayer.replay();
       }
+      showToast(`Recording ${displaySec}s video of ${getTemplateMeta(state.tpl.id).shortTitle}…`);
     } else {
       playReveal(state.currentFrame);
     }
@@ -1130,10 +1153,34 @@
 
     requestAnimationFrame(() => {
       if (!state.isRecording) return;
+
+      // Mirror through an even-sized offscreen canvas for template iframes so H.264/MP4 never fails on odd sizes!
+      let streamCanvas = captureTarget;
+      if (isTpl && (captureTarget.width % 2 !== 0 || captureTarget.height % 2 !== 0)) {
+        const mirror = document.createElement("canvas");
+        const mw = Math.max(2, captureTarget.width + (captureTarget.width % 2));
+        const mh = Math.max(2, captureTarget.height + (captureTarget.height % 2));
+        mirror.width = mw;
+        mirror.height = mh;
+        const mctx = mirror.getContext("2d");
+        const pump = () => {
+          if (!state.isRecording) { activeMirrorRaf = null; return; }
+          try {
+            mctx.fillStyle = "#000000";
+            mctx.fillRect(0, 0, mw, mh);
+            mctx.drawImage(captureTarget, 0, 0, mw, mh);
+          } catch (_e) {}
+          activeMirrorRaf = requestAnimationFrame(pump);
+        };
+        pump();
+        streamCanvas = mirror;
+      }
+
       let stream;
       try {
-        stream = captureTarget.captureStream(30);
+        stream = streamCanvas.captureStream(30);
       } catch (_err) {
+        if (activeMirrorRaf) { cancelAnimationFrame(activeMirrorRaf); activeMirrorRaf = null; }
         state.isRecording = false;
         setRecordingUi(false);
         showToast("Could not capture canvas stream.", "error");
@@ -1157,6 +1204,7 @@
       };
       recorder.onstop = () => {
         activeRecorder = null;
+        if (activeMirrorRaf) { cancelAnimationFrame(activeMirrorRaf); activeMirrorRaf = null; }
         if (activeCountTimer) { clearInterval(activeCountTimer); activeCountTimer = null; }
         if (activeRecordTimer) { clearTimeout(activeRecordTimer); activeRecordTimer = null; }
         state.isRecording = false;
@@ -2141,6 +2189,7 @@
     $("btnDemoPortrait")?.addEventListener("click", loadDemoPortrait);
     btnDownloadVideo?.addEventListener("click", recordAsciiVideo);
     btnRecordDock?.addEventListener("click", recordAsciiVideo);
+    btnTplRecordSide?.addEventListener("click", recordAsciiVideo);
     btnViewerVideo?.addEventListener("click", recordAsciiVideo);
     btnCloseVideoModal?.addEventListener("click", closeVideoModal);
     videoModal?.addEventListener("click", (e) => {
