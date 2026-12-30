@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>3D Heart Galaxy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: #020108; color: #fff; overflow: hidden; font-family: "JetBrains Mono", Consolas, monospace; user-select: none; touch-action: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  .cap { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); text-align: center; pointer-events: none; z-index: 4; width: min(92vw, 700px); }
+  .name { font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-weight: 600; font-size: clamp(28px, 5vw, 48px); color: #fff4fa; text-shadow: 0 0 32px rgba(255, 72, 152, 0.55), 0 2px 12px #000; }
+  .line { margin-top: 4px; font-size: clamp(10.5px, 1.6vw, 12.5px); letter-spacing: 0.14em; color: rgba(255, 214, 236, 0.72); }
+  .hint { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); font-size: 10px; letter-spacing: 0.15em; color: rgba(255, 210, 235, 0.55); background: rgba(12, 8, 22, 0.55); border: 1px solid rgba(255, 130, 190, 0.2); padding: 5px 12px; border-radius: 999px; pointer-events: none; z-index: 4; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hint">drag to orbit · scroll to zoom · click for starlight burst</div>
+<div class="cap">
+  <div class="name" id="capName"></div>
+  <div class="line" id="capLine"></div>
+</div>
+<script>
+(() => {
+  "use strict";
+  const _q = new URLSearchParams(location.search);
+  const NAME = _q.get("name") || "Emily";
+  const LINE_1 = _q.get("l1") || "in a galaxy full of stars, you are my favorite";
+  const LINE_2 = _q.get("l2") || "";
+  const LINE_3 = _q.get("l3") || "";
+  const LETTER = _q.get("letter") || "";
+  const _customWords = (_q.get("words") || "").split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
+  const WORDS = _customWords.length ? _customWords : ["I love you", "always yours", "my universe", "forever", NAME];
+
+  document.getElementById("capName").textContent = NAME;
+  document.getElementById("capLine").textContent = [LINE_1, LINE_2].filter(Boolean).join(" · ");
+
+  const canvas = document.getElementById("c");
+  const ctx = canvas.getContext("2d");
+  let W = 0, H = 0, DPR = 1;
+  function resize() {
+    DPR = Math.min(devicePixelRatio || 1, 2);
+    W = innerWidth; H = innerHeight;
+    canvas.width = Math.floor(W * DPR); canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  resize(); addEventListener("resize", resize);
+
+  // Build 3D volumetric parametric heart star cloud + orbital word ring
+  const heartPts = [];
+  for (let i = 0; i < 1100; i++) {
+    const t = Math.random() * Math.PI * 2;
+    const fill = Math.pow(Math.random(), 0.42);
+    const hx = 16 * Math.pow(Math.sin(t), 3) * fill;
+    const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * fill;
+    const hz = (Math.random() - 0.5) * 10 * (1 - fill * 0.45);
+    heartPts.push({
+      x: hx * 10.5, y: hy * 10.5 - 12, z: hz * 10.5,
+      size: 1.0 + Math.random() * 2.1,
+      hue: Math.random() > 0.72 ? 320 : Math.random() > 0.4 ? 344 : 282,
+      bright: Math.random() > 0.85,
+      phase: Math.random() * Math.PI * 2,
+    });
+  }
+
+  // Orbiting galaxy spiral disc with floating love phrases
+  const ringWords = [];
+  const totalRing = 34;
+  for (let i = 0; i < totalRing; i++) {
+    const a = (i / totalRing) * Math.PI * 2;
+    const rad = 225 + (i % 3) * 38;
+    ringWords.push({
+      a, rad, y: (i % 2 === 0 ? 1 : -1) * 14 + (Math.random() - 0.5) * 28,
+      text: WORDS[i % WORDS.length],
+      size: 10.5 + (i % 2) * 2,
+    });
+  }
+
+  // Spiral background dust
+  const dust = [];
+  for (let i = 0; i < 380; i++) {
+    const arm = i % 3;
+    const r = 60 + Math.pow(Math.random(), 0.7) * 380;
+    const a = (arm / 3) * Math.PI * 2 + r * 0.012 + (Math.random() - 0.5) * 0.75;
+    dust.push({
+      x: Math.cos(a) * r, y: (Math.random() - 0.5) * 120 * (1 - r / 520) + 28, z: Math.sin(a) * r,
+      r: 0.7 + Math.random() * 1.4,
+      color: i % 3 === 0 ? "186,230,253" : i % 2 === 0 ? "244,114,182" : "196,181,253",
+      phase: Math.random() * Math.PI * 2,
+    });
+  }
+
+  const sparks = [];
+  let yaw = 0, pitch = 0.22, tyaw = 0, tpitch = 0.22, zoom = 1, tzoom = 1, drag = false, lx = 0, ly = 0;
+
+  canvas.addEventListener("pointerdown", e => {
+    drag = true; lx = e.clientX; ly = e.clientY;
+    for (let i = 0; i < 28; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 1.6 + Math.random() * 4.5;
+      sparks.push({ x: e.clientX, y: e.clientY, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, c: Math.random() > 0.5 ? "#ff99ca" : "#bae6fd" });
+    }
+  });
+  canvas.addEventListener("pointermove", e => {
+    if (!drag) return;
+    tyaw += (e.clientX - lx) * 0.007;
+    tpitch = Math.max(-0.85, Math.min(0.85, tpitch + (e.clientY - ly) * 0.006));
+    lx = e.clientX; ly = e.clientY;
+  });
+  addEventListener("pointerup", () => { drag = false; });
+  canvas.addEventListener("wheel", e => {
+    e.preventDefault();
+    tzoom = Math.max(0.55, Math.min(2.6, tzoom * (e.deltaY < 0 ? 1.12 : 0.9)));
+  }, { passive: false });
+
+  function proj(x, y, z, sy, cy, sp, cp, sc, cx, cy0) {
+    const rx = x * cy + z * sy, rz = -x * sy + z * cy;
+    const ry = y * cp - rz * sp, fz = y * sp + rz * cp;
+    const k = 680 / Math.max(120, 680 + fz);
+    return { x: cx + rx * sc * k, y: cy0 + ry * sc * k, z: fz, k: k * sc };
+  }
+
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const t = now * 0.001;
+    if (!drag) tyaw += 0.0038;
+    yaw += (tyaw - yaw) * 0.07; pitch += (tpitch - pitch) * 0.07; zoom += (tzoom - zoom) * 0.08;
+
+    ctx.fillStyle = "rgba(2, 1, 8, 0.34)";
+    ctx.fillRect(0, 0, W, H);
+
+    const cx = W * 0.5, cy0 = H * 0.46;
+    const sc = Math.min(W, H) / 680 * zoom;
+    const pulse = 1 + Math.sin(t * 2.15) * 0.045 + Math.sin(t * 4.3) * 0.018;
+    const sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch);
+
+    // Core nebula glow
+    const g = ctx.createRadialGradient(cx, cy0 - 12 * sc, 6, cx, cy0, 240 * sc);
+    g.addColorStop(0, "rgba(255, 76, 152, 0.22)");
+    g.addColorStop(0.45, "rgba(139, 92, 246, 0.09)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+    // Spiral dust
+    for (let i = 0; i < dust.length; i++) {
+      const d = dust[i];
+      const p = proj(d.x, d.y, d.z, sy, cy, sp, cp, sc, cx, cy0);
+      const a = 0.2 + 0.5 * (0.5 + 0.5 * Math.sin(t * 1.4 + d.phase));
+      ctx.fillStyle = `rgba(${d.color},${a.toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(0.6, d.r * p.k), 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 3D heart cloud
+    for (let i = 0; i < heartPts.length; i++) {
+      const hp = heartPts[i];
+      const p = proj(hp.x * pulse, hp.y * pulse, hp.z * pulse, sy, cy, sp, cp, sc, cx, cy0);
+      const tw = 0.55 + 0.45 * Math.sin(t * 2.6 + hp.phase);
+      const light = hp.bright ? 92 : 66;
+      const a = (hp.bright ? 0.95 : 0.72) * tw * Math.min(1, p.k * 0.95);
+      ctx.fillStyle = `hsla(${hp.hue}, 96%, ${light}%, ${a.toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(0.7, hp.size * p.k), 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Orbiting love phrases
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (let i = 0; i < ringWords.length; i++) {
+      const rw = ringWords[i];
+      const ang = rw.a + t * 0.16;
+      const p = proj(Math.cos(ang) * rw.rad, rw.y + Math.sin(t * 1.1 + i) * 6, Math.sin(ang) * rw.rad, sy, cy, sp, cp, sc, cx, cy0);
+      const depthA = Math.max(0.18, Math.min(0.95, 1 - (p.z + 260) / 560));
+      ctx.font = `500 ${Math.max(8, Math.round(rw.size * p.k))}px "JetBrains Mono", Consolas, monospace`;
+      ctx.fillStyle = `rgba(255, 224, 240, ${depthA.toFixed(2)})`;
+      ctx.fillText(rw.text, p.x, p.y);
+    }
+
+    // Click sparks
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.x += s.vx; s.y += s.vy; s.vy += 0.05; s.life -= 0.022;
+      if (s.life <= 0) { sparks.splice(i, 1); continue; }
+      ctx.globalAlpha = s.life; ctx.fillStyle = s.c;
+      ctx.beginPath(); ctx.arc(s.x, s.y, 2.2 * s.life, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

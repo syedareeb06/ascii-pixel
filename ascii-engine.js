@@ -52,6 +52,115 @@
     if (!source || !srcWidth || !srcHeight) return null;
 
     const cols = clamp(Math.round(Number(settings.cols) || 120), 24, 240);
+    const isBraille = settings.charset === "braille";
+    const brightnessShift = Number(settings.brightness) || 0;
+    const contrast = Number(settings.contrast) || 1;
+    const gamma = Number(settings.gamma) || 1;
+    const invert = Boolean(settings.invert);
+    const wantRgb = settings.colorMode === "rgb";
+    const useEdges = Boolean(settings.edges);
+    const useDither = Boolean(settings.dither);
+
+    // Braille encodes a real 2×4 pixel matrix per Unicode glyph (8× higher detail!)
+    if (isBraille) {
+      const subW = cols * 2;
+      const rows = clamp(Math.round((srcHeight / srcWidth) * cols * 0.52), 12, 120);
+      const subH = rows * 4;
+      if (sampleCanvas.width !== subW || sampleCanvas.height !== subH) {
+        sampleCanvas.width = subW;
+        sampleCanvas.height = subH;
+      }
+      sampleCtx.clearRect(0, 0, subW, subH);
+      sampleCtx.drawImage(source, 0, 0, subW, subH);
+      const imgData = sampleCtx.getImageData(0, 0, subW, subH).data;
+
+      const lumGrid = new Float32Array(subW * subH);
+      for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
+        let l = 0.299 * imgData[i] + 0.587 * imgData[i + 1] + 0.114 * imgData[i + 2];
+        l = clamp((l - 128) * contrast + 128 + brightnessShift, 0, 255);
+        if (gamma !== 1) l = Math.pow(l / 255, 1 / gamma) * 255;
+        if (invert) l = 255 - l;
+        lumGrid[p] = l;
+      }
+
+      if (useEdges) {
+        const edgeGrid = new Float32Array(subW * subH);
+        for (let y = 1; y < subH - 1; y++) {
+          for (let x = 1; x < subW - 1; x++) {
+            const p = y * subW + x;
+            const gx =
+              -lumGrid[p - subW - 1] + lumGrid[p - subW + 1] -
+              2 * lumGrid[p - 1] + 2 * lumGrid[p + 1] -
+              lumGrid[p + subW - 1] + lumGrid[p + subW + 1];
+            const gy =
+              -lumGrid[p - subW - 1] - 2 * lumGrid[p - subW] - lumGrid[p - subW + 1] +
+              lumGrid[p + subW - 1] + 2 * lumGrid[p + subW] + lumGrid[p + subW + 1];
+            edgeGrid[p] = clamp(Math.hypot(gx, gy) * 1.15, 0, 255);
+          }
+        }
+        lumGrid.set(edgeGrid);
+      }
+
+      // Optional Floyd-Steinberg error diffusion for razor-sharp stippled shading
+      if (useDither) {
+        for (let y = 0; y < subH; y++) {
+          for (let x = 0; x < subW; x++) {
+            const p = y * subW + x;
+            const oldV = lumGrid[p];
+            const newV = oldV > 124 ? 255 : 0;
+            const err = oldV - newV;
+            lumGrid[p] = newV;
+            if (x + 1 < subW) lumGrid[p + 1] += err * 0.4375;
+            if (y + 1 < subH) {
+              if (x > 0) lumGrid[p + subW - 1] += err * 0.1875;
+              lumGrid[p + subW] += err * 0.3125;
+              if (x + 1 < subW) lumGrid[p + subW + 1] += err * 0.0625;
+            }
+          }
+        }
+      }
+
+      // Unicode Braille bit positions inside a 2×4 cell
+      const bits = [
+        [0, 0, 0x01], [0, 1, 0x02], [0, 2, 0x04], [0, 3, 0x40],
+        [1, 0, 0x08], [1, 1, 0x10], [1, 2, 0x20], [1, 3, 0x80],
+      ];
+      const thresh = useEdges ? 68 : 112;
+      const lines = new Array(rows);
+      const colors = wantRgb ? new Array(rows) : null;
+
+      for (let r = 0; r < rows; r++) {
+        let line = "";
+        const rowColors = wantRgb ? new Array(cols) : null;
+        for (let c = 0; c < cols; c++) {
+          let mask = 0;
+          let sr = 0, sg = 0, sb = 0, hits = 0;
+          for (let b = 0; b < 8; b++) {
+            const sx = c * 2 + bits[b][0];
+            const sy = r * 4 + bits[b][1];
+            const p = sy * subW + sx;
+            if (lumGrid[p] >= thresh) {
+              mask |= bits[b][2];
+              if (wantRgb) {
+                const idx = p * 4;
+                sr += imgData[idx];
+                sg += imgData[idx + 1];
+                sb += imgData[idx + 2];
+                hits++;
+              }
+            }
+          }
+          line += mask === 0 ? " " : String.fromCharCode(0x2800 + mask);
+          if (wantRgb) {
+            rowColors[c] = hits > 0 ? [Math.round(sr / hits), Math.round(sg / hits), Math.round(sb / hits)] : [0, 0, 0];
+          }
+        }
+        lines[r] = line;
+        if (wantRgb) colors[r] = rowColors;
+      }
+      return { cols, rows, lines, colors };
+    }
+
     const charAspect = 0.52;
     const rows = clamp(
       Math.round((srcHeight / srcWidth) * cols * charAspect),
@@ -70,11 +179,54 @@
 
     const chars = resolveCharset(settings);
     const isCustom = settings.charset === "custom";
-    const brightnessShift = Number(settings.brightness) || 0;
-    const contrast = Number(settings.contrast) || 1;
-    const gamma = Number(settings.gamma) || 1;
-    const invert = Boolean(settings.invert);
-    const wantRgb = settings.colorMode === "rgb";
+
+    // Build luminance buffer once so Sobel edges & Floyd-Steinberg dithering work cleanly!
+    const lumBuf = new Float32Array(cols * rows);
+    for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
+      let lum = 0.299 * imgData[i] + 0.587 * imgData[i + 1] + 0.114 * imgData[i + 2];
+      lum = clamp((lum - 128) * contrast + 128 + brightnessShift, 0, 255);
+      if (gamma !== 1) lum = Math.pow(lum / 255, 1 / gamma) * 255;
+      if (invert) lum = 255 - lum;
+      lumBuf[p] = lum;
+    }
+
+    if (useEdges) {
+      const edgeBuf = new Float32Array(cols * rows);
+      for (let y = 1; y < rows - 1; y++) {
+        for (let x = 1; x < cols - 1; x++) {
+          const p = y * cols + x;
+          const gx =
+            -lumBuf[p - cols - 1] + lumBuf[p - cols + 1] -
+            2 * lumBuf[p - 1] + 2 * lumBuf[p + 1] -
+            lumBuf[p + cols - 1] + lumBuf[p + cols + 1];
+          const gy =
+            -lumBuf[p - cols - 1] - 2 * lumBuf[p - cols] - lumBuf[p - cols + 1] +
+            lumBuf[p + cols - 1] + 2 * lumBuf[p + cols] + lumBuf[p + cols + 1];
+          edgeBuf[p] = clamp(Math.hypot(gx, gy) * 1.12, 0, 255);
+        }
+      }
+      lumBuf.set(edgeBuf);
+    }
+
+    if (useDither && !isCustom) {
+      const levels = Math.max(2, chars.length - 1);
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const p = y * cols + x;
+          const oldV = clamp(lumBuf[p], 0, 255);
+          const qIdx = Math.round((oldV / 255) * levels);
+          const newV = (qIdx / levels) * 255;
+          const err = oldV - newV;
+          lumBuf[p] = newV;
+          if (x + 1 < cols) lumBuf[p + 1] += err * 0.4375;
+          if (y + 1 < rows) {
+            if (x > 0) lumBuf[p + cols - 1] += err * 0.1875;
+            lumBuf[p + cols] += err * 0.3125;
+            if (x + 1 < cols) lumBuf[p + cols + 1] += err * 0.0625;
+          }
+        }
+      }
+    }
 
     const lines = new Array(rows);
     const colors = wantRgb ? new Array(rows) : null;
@@ -85,30 +237,15 @@
       const rowColors = wantRgb ? new Array(cols) : null;
 
       for (let x = 0; x < cols; x++) {
-        const i = (y * cols + x) * 4;
+        const p = y * cols + x;
+        const i = p * 4;
         const r = imgData[i];
         const g = imgData[i + 1];
         const b = imgData[i + 2];
-
-        // Perceptual luminance
-        let lum = 0.299 * r + 0.587 * g + 0.114 * b;
-
-        // Brightness & contrast
-        lum = (lum - 128) * contrast + 128 + brightnessShift;
-        lum = clamp(lum, 0, 255);
-
-        // Gamma
-        if (gamma !== 1) {
-          lum = Math.pow(lum / 255, 1 / gamma) * 255;
-        }
-
-        if (invert) {
-          lum = 255 - lum;
-        }
+        const lum = clamp(lumBuf[p], 0, 255);
 
         let ch;
         if (isCustom) {
-          // Gate repeating custom text by brightness so silhouettes stay crisp
           if (lum < 32) {
             ch = " ";
           } else {
@@ -123,7 +260,6 @@
         line += ch;
 
         if (wantRgb) {
-          // Slightly lift color luminance so colored glyphs pop on pure black
           const boost = lum < 24 ? 0 : Math.min(1.25, 0.72 + lum / 340);
           rowColors[x] = [
             clamp(Math.round(r * boost), 0, 255),
@@ -804,6 +940,51 @@
 </html>`;
   }
 
+  /**
+   * Build an infinite-resolution scalable SVG export of any ASCII/Braille/Numbers frame.
+   */
+  function buildSvgExport(frame, options) {
+    const palette = PALETTES[options.colorMode] || PALETTES.mono;
+    const isRgb = options.colorMode === "rgb" && frame.colors;
+    const fontSize = 12;
+    const cellW = fontSize * 0.62;
+    const cellH = fontSize * 1.18;
+    const padX = 20;
+    const padY = 20;
+    const w = Math.ceil(frame.cols * cellW + padX * 2);
+    const h = Math.ceil(frame.rows * cellH + padY * 2);
+    const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+    let body = "";
+    if (!isRgb) {
+      for (let r = 0; r < frame.rows; r++) {
+        const y = (padY + r * cellH + fontSize).toFixed(1);
+        body += `<text x="${padX}" y="${y}" xml:space="preserve">${esc(frame.lines[r])}</text>\n`;
+      }
+    } else {
+      for (let r = 0; r < frame.rows; r++) {
+        const y = (padY + r * cellH + fontSize).toFixed(1);
+        const line = frame.lines[r];
+        const rowColors = frame.colors[r] || [];
+        let spans = "";
+        for (let c = 0; c < line.length; c++) {
+          const ch = line[c];
+          if (ch === " ") { spans += " "; continue; }
+          const rgb = rowColors[c] || [245, 245, 247];
+          spans += `<tspan fill="rgb(${rgb[0]},${rgb[1]},${rgb[2]})">${esc(ch)}</tspan>`;
+        }
+        body += `<text x="${padX}" y="${y}" xml:space="preserve">${spans}</text>\n`;
+      }
+    }
+
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+  <rect width="100%" height="100%" fill="${palette.bg}" />
+  <g font-family="JetBrains Mono, Courier New, monospace" font-size="${fontSize}" font-weight="600" fill="${palette.fg}">
+${body}  </g>
+</svg>`;
+  }
+
   global.AsciiEngine = {
     CHARSETS,
     PALETTES,
@@ -813,5 +994,6 @@
     drawDemoEyeFrame,
     createDemoPortraitCanvas,
     buildStandaloneCardHtml,
+    buildSvgExport,
   };
 })(window);

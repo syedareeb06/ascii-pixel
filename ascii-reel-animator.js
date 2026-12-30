@@ -227,7 +227,7 @@
           if (ch === " ") {
             rank[i] = 0;
           } else {
-            if (usedChars.length < 180 && usedChars.indexOf(ch) === -1) usedChars += ch;
+            if (usedChars.length < 320 && usedChars.indexOf(ch) === -1) usedChars += ch;
             if (frame.colors?.[r]?.[c]) {
               const rgb = frame.colors[r][c];
               rank[i] = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;

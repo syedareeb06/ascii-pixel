@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Sakura Blossom Tree</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: #07040b; color: #fff; overflow: hidden; font-family: "JetBrains Mono", Consolas, monospace; user-select: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+  .cap { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); text-align: center; pointer-events: none; z-index: 4; width: min(92vw, 680px); }
+  .name { font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-weight: 600; font-size: clamp(28px, 5vw, 48px); color: #fff1f5; text-shadow: 0 0 28px rgba(255, 130, 178, 0.55), 0 2px 12px #000; }
+  .line { margin-top: 4px; font-size: clamp(10.5px, 1.5vw, 12px); letter-spacing: 0.14em; color: rgba(255, 208, 224, 0.72); }
+  .hint { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); font-size: 10px; letter-spacing: 0.14em; color: rgba(255, 206, 224, 0.55); background: rgba(18, 8, 20, 0.55); border: 1px solid rgba(255, 140, 185, 0.22); padding: 5px 12px; border-radius: 999px; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hint">tap anywhere to shake sakura petals</div>
+<div class="cap">
+  <div class="name" id="capName"></div>
+  <div class="line" id="capLine"></div>
+</div>
+<script>
+(() => {
+  "use strict";
+  const _q = new URLSearchParams(location.search);
+  const NAME = _q.get("name") || "Emily";
+  const LINE_1 = _q.get("l1") || "every falling petal spells your name";
+  const LINE_2 = _q.get("l2") || "";
+  const LINE_3 = _q.get("l3") || "";
+  const LETTER = _q.get("letter") || "";
+  const _customWords = (_q.get("words") || "").split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
+  const WORDS = _customWords.length ? _customWords : [NAME, "love", "bloom", "always", "yours"];
+
+  document.getElementById("capName").textContent = NAME;
+  document.getElementById("capLine").textContent = [LINE_1, LINE_2].filter(Boolean).join(" · ");
+
+  const canvas = document.getElementById("c");
+  const ctx = canvas.getContext("2d");
+  let W = 0, H = 0, DPR = 1;
+  let branches = [], blossoms = [], petals = [];
+
+  function mulberry(a) {
+    return () => {
+      let t = (a += 0x6d2b79f5);
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function buildTree() {
+    branches = []; blossoms = [];
+    const rng = mulberry(42077);
+    const trunkLen = Math.min(W, H) * 0.21;
+    function grow(x, y, len, angle, depth, thick) {
+      const ex = x + Math.cos(angle) * len;
+      const ey = y + Math.sin(angle) * len;
+      branches.push({ x, y, ex, ey, depth, thick, order: 9 - depth });
+      if (depth <= 1) {
+        const count = 10;
+        for (let i = 0; i < count; i++) {
+          blossoms.push({
+            x: ex + (rng() - 0.5) * 34,
+            y: ey + (rng() - 0.5) * 28,
+            r: 2.2 + rng() * 4.5,
+            hue: 332 + rng() * 24,
+            light: 74 + rng() * 20,
+            phase: rng() * Math.PI * 2,
+            isWord: i === 0 && rng() > 0.7,
+            word: WORDS[Math.floor(rng() * WORDS.length)],
+          });
+        }
+        return;
+      }
+      const spread = 0.28 + rng() * 0.22;
+      grow(ex, ey, len * (0.72 + rng() * 0.1), angle - spread, depth - 1, thick * 0.72);
+      grow(ex, ey, len * (0.72 + rng() * 0.1), angle + spread, depth - 1, thick * 0.72);
+      if (depth >= 4 && rng() > 0.45) {
+        grow(ex, ey, len * 0.66, angle + (rng() - 0.5) * 0.35, depth - 2, thick * 0.58);
+      }
+    }
+    grow(W * 0.5, H * 0.88, trunkLen, -Math.PI / 2, 7, Math.max(8, Math.min(W, H) * 0.018));
+  }
+
+  function resize() {
+    DPR = Math.min(devicePixelRatio || 1, 2);
+    W = innerWidth; H = innerHeight;
+    canvas.width = Math.floor(W * DPR); canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    buildTree();
+  }
+  resize(); addEventListener("resize", resize);
+
+  function spawnPetal(x, y, burst = false) {
+    petals.push({
+      x: x ?? Math.random() * W,
+      y: y ?? -20,
+      vx: burst ? (Math.random() - 0.5) * 5.2 : -0.4 + Math.random() * 1.1,
+      vy: burst ? -1.5 + Math.random() * 3.5 : 0.7 + Math.random() * 1.3,
+      rot: Math.random() * Math.PI * 2,
+      vr: (Math.random() - 0.5) * 0.06,
+      s: 3 + Math.random() * 4.5,
+      a: 0.75 + Math.random() * 0.25,
+    });
+  }
+  for (let i = 0; i < 65; i++) spawnPetal(Math.random() * innerWidth, Math.random() * innerHeight);
+
+  canvas.addEventListener("pointerdown", e => {
+    for (let i = 0; i < 24; i++) spawnPetal(e.clientX, e.clientY, true);
+  });
+
+  const start = performance.now();
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const t = (now - start) * 0.001;
+
+    // Moonlit gradient night sky
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, "#0b0614");
+    sky.addColorStop(0.58, "#180b20");
+    sky.addColorStop(1, "#09040b");
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+
+    // Soft glowing moon behind tree
+    const mx = W * 0.5, my = H * 0.34, mr = Math.min(W, H) * 0.14;
+    const mg = ctx.createRadialGradient(mx, my, mr * 0.2, mx, my, mr * 2.8);
+    mg.addColorStop(0, "rgba(255, 224, 238, 0.22)");
+    mg.addColorStop(0.4, "rgba(255, 118, 174, 0.1)");
+    mg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = mg; ctx.fillRect(0, 0, W, H);
+
+    // Animated tree growth reveal (first 2.8s)
+    const growth = Math.min(1, t / 2.8);
+    const maxOrder = growth * 8.5;
+
+    ctx.lineCap = "round";
+    for (let i = 0; i < branches.length; i++) {
+      const b = branches[i];
+      if (b.order > maxOrder) continue;
+      const p = Math.min(1, maxOrder - b.order);
+      const sway = Math.sin(t * 0.9 + b.y * 0.01) * (b.order * 0.45);
+      ctx.strokeStyle = b.depth > 4 ? "#2f1b24" : "#4b2837";
+      ctx.lineWidth = b.thick;
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x + (b.ex + sway - b.x) * p, b.y + (b.ey - b.y) * p);
+      ctx.stroke();
+    }
+
+    // Glowing blossoms & tiny poetic words
+    if (growth > 0.55) {
+      const ba = Math.min(1, (growth - 0.55) / 0.45);
+      ctx.textAlign = "center";
+      ctx.font = '500 9px "JetBrains Mono", Consolas, monospace';
+      for (let i = 0; i < blossoms.length; i++) {
+        const bl = blossoms[i];
+        const sway = Math.sin(t * 1.1 + bl.phase) * 3.5;
+        const glow = 0.72 + 0.28 * Math.sin(t * 1.8 + bl.phase);
+        if (bl.isWord) {
+          ctx.fillStyle = `rgba(255, 224, 238, ${(ba * 0.85 * glow).toFixed(2)})`;
+          ctx.fillText(bl.word, bl.x + sway, bl.y);
+        } else {
+          ctx.fillStyle = `hsla(${bl.hue}, 94%, ${bl.light}%, ${(ba * 0.72 * glow).toFixed(2)})`;
+          ctx.beginPath(); ctx.arc(bl.x + sway, bl.y, bl.r, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+
+    // Drifting sakura petals
+    if (petals.length < 95 && Math.random() < 0.25) spawnPetal();
+    for (let i = petals.length - 1; i >= 0; i--) {
+      const pt = petals[i];
+      pt.x += pt.vx + Math.sin(t + i) * 0.35;
+      pt.y += pt.vy;
+      pt.rot += pt.vr;
+      if (pt.y > H + 20 || pt.x < -30 || pt.x > W + 30) {
+        if (petals.length > 70) { petals.splice(i, 1); continue; }
+        pt.x = Math.random() * W; pt.y = -15; pt.vy = 0.7 + Math.random() * 1.3;
+      }
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+      ctx.rotate(pt.rot);
+      ctx.fillStyle = `rgba(255, 182, 210, ${pt.a.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, pt.s, pt.s * 0.56, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

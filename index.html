@@ -38,7 +38,7 @@
         Photo / Video ASCII
       </button>
       <button type="button" class="mode-tab" role="tab" aria-selected="false" data-app="templates" id="tabTemplates">
-        Word Templates <span class="tab-badge">7</span>
+        Word Templates <span class="tab-badge">10</span>
       </button>
     </nav>
 
@@ -194,10 +194,16 @@
               </div>
             </label>
 
-            <button type="button" class="btn btn-secondary btn-full btn-sm" id="btnPastePhoto">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
-              <span>Paste Image from Clipboard (Ctrl+V)</span>
-            </button>
+            <div class="btn-grid-2">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnPastePhoto">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+                <span>Paste (Ctrl+V)</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnWebcam">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+                <span id="webcamLabel">Live Cam</span>
+              </button>
+            </div>
 
             <div class="field">
               <div class="slider-head">
@@ -221,6 +227,7 @@
             <div class="chip-grid" id="charsetChips" role="group" aria-label="Character set presets">
               <button type="button" class="chip active" data-charset="classic">Classic Reel</button>
               <button type="button" class="chip" data-charset="detailed">High Detail</button>
+              <button type="button" class="chip" data-charset="braille">Braille 2×4 HD</button>
               <button type="button" class="chip" data-charset="digits">Digits 0–9</button>
               <button type="button" class="chip" data-charset="blocks">Blocks</button>
               <button type="button" class="chip" data-charset="hearts">Hearts</button>
@@ -282,6 +289,16 @@
                 <input type="checkbox" id="chkScanlines" checked />
                 <span class="toggle-ui"></span>
                 <span>Scanlines</span>
+              </label>
+              <label class="toggle">
+                <input type="checkbox" id="chkEdges" />
+                <span class="toggle-ui"></span>
+                <span>Edge Outline</span>
+              </label>
+              <label class="toggle">
+                <input type="checkbox" id="chkDither" />
+                <span class="toggle-ui"></span>
+                <span>Dither Stipple</span>
               </label>
             </div>
           </div>
@@ -363,7 +380,7 @@
           <div class="panel">
             <div class="panel-header">
               <span class="panel-title">Choose Template</span>
-              <span class="source-badge" id="tplCountBadge">7 scenes</span>
+              <span class="source-badge" id="tplCountBadge">10 scenes</span>
             </div>
             <div class="tpl-grid" id="tplGrid" role="group" aria-label="Word art templates"></div>
             <p class="panel-hint" id="tplDesc">Drag on the bouquet canvas to rotate it in 3D.</p>
@@ -437,6 +454,14 @@
             <button type="button" class="btn btn-secondary" id="btnDownloadHtml">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></svg>
               <span>Save Card</span>
+            </button>
+            <button type="button" class="btn btn-secondary" id="btnDownloadSvg">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+              <span>Save SVG</span>
+            </button>
+            <button type="button" class="btn btn-secondary" id="btnCopyDiscord">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              <span>Code Block</span>
             </button>
           </div>
           <button type="button" class="btn btn-secondary btn-full" id="btnDownloadVideo">

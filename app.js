@@ -52,6 +52,10 @@
   const chkGlow = $("chkGlow");
   const chkShimmer = $("chkShimmer");
   const chkScanlines = $("chkScanlines");
+  const chkEdges = $("chkEdges");
+  const chkDither = $("chkDither");
+  const btnWebcam = $("btnWebcam");
+  const webcamLabel = $("webcamLabel");
   const reelPresetGrid = $("reelPresetGrid");
   const btnDownloadVideo = $("btnDownloadVideo");
   const btnVideoExportLabel = $("btnVideoExportLabel");
@@ -146,6 +150,7 @@
     shimmerRaf: null,
     timeTick: 0,
     isRecording: false,
+    webcamStream: null,
     demoEyeCanvas: null,
     rawSourceEl: null,
     rawSourceW: 0,
@@ -167,6 +172,8 @@
       glow: true,
       shimmer: true,
       scanlines: true,
+      edges: false,
+      dither: false,
       reveal: "vortex",
       note: "",
       from: "",
@@ -185,15 +192,18 @@
 
   // ---------- Intro Curtain & Exact Embedded Template Iframes ----------
 
-  // All 7 exact interactive scenes live cleanly under ./tpl/<id>.html with attribution preserved.
+  // All 10 exact interactive scenes live cleanly under ./tpl/<id>.html with attribution preserved.
   const EMBEDDED_TEMPLATES = {
-    words:   { file: "tpl/words.html",   ratio: "ratio-full", label: "Bouquet of Words · WebGL 3D (slovami.uz)" },
-    heart:   { file: "tpl/heart.html",   ratio: "ratio-tall", label: "Heart to Rose · 90+ Languages (slovami.uz)" },
-    lilies:  { file: "tpl/lilies.html",  ratio: "ratio-full", label: "Lily Bouquet · WebGL 3D (slovami.uz)" },
-    letter:  { file: "tpl/letter.html",  ratio: "ratio-tall", label: "Love Letter → Rose (slovami.uz)" },
-    bouquet: { file: "tpl/bouquet.html", ratio: "ratio-tall", label: "He Coded Her Flowers (slovami.uz)" },
-    morpho:  { file: "tpl/morpho.html",  ratio: "ratio-full", label: "Morpho Bouquet · Zoom Words (diamondart.dev)" },
-    knight:  { file: "tpl/knight.html",  ratio: "ratio-wide", label: "Knight 2027 · HD (slovami.uz)" },
+    words:     { file: "tpl/words.html",     ratio: "ratio-full", label: "Bouquet of Words · WebGL 3D (slovami.uz)" },
+    heart:     { file: "tpl/heart.html",     ratio: "ratio-tall", label: "Heart to Rose · 90+ Languages (slovami.uz)" },
+    lilies:    { file: "tpl/lilies.html",    ratio: "ratio-full", label: "Lily Bouquet · WebGL 3D (slovami.uz)" },
+    letter:    { file: "tpl/letter.html",    ratio: "ratio-tall", label: "Love Letter → Rose (slovami.uz)" },
+    bouquet:   { file: "tpl/bouquet.html",   ratio: "ratio-tall", label: "He Coded Her Flowers (slovami.uz)" },
+    morpho:    { file: "tpl/morpho.html",    ratio: "ratio-full", label: "Morpho Bouquet · Zoom Words (diamondart.dev)" },
+    knight:    { file: "tpl/knight.html",    ratio: "ratio-wide", label: "Knight 2027 · HD (slovami.uz)" },
+    galaxy:    { file: "tpl/galaxy.html",    ratio: "ratio-full", label: "3D Heart Galaxy · Drag & Click" },
+    sakura:    { file: "tpl/sakura.html",    ratio: "ratio-full", label: "Sakura Blossom Tree · Tap Petals" },
+    fireworks: { file: "tpl/fireworks.html", ratio: "ratio-full", label: "Lanterns & Fireworks · Name Sky" },
   };
 
   let tplReloadTimer = null;
@@ -337,6 +347,7 @@
     btnCopyText.querySelector("span").textContent = isTpl ? "Copy Prompt" : "Copy Text";
 
     if (isTpl) {
+      stopWebcam();
       stopReveal();
       stopVideoLoop();
       stopLiveEyeLoop();
@@ -480,6 +491,81 @@
       cancelAnimationFrame(state.shimmerRaf);
       state.shimmerRaf = null;
     }
+  }
+
+  function stopWebcam() {
+    if (state.webcamStream) {
+      state.webcamStream.getTracks().forEach((tr) => tr.stop());
+      state.webcamStream = null;
+      sourceVideo.srcObject = null;
+      if (webcamLabel) webcamLabel.textContent = "Live Cam";
+    }
+  }
+
+  async function toggleWebcam() {
+    if (state.webcamStream) {
+      stopWebcam();
+      loadDemoPortrait();
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      showToast("Webcam is not supported in this browser.", "error");
+      return;
+    }
+    try {
+      stopVideoLoop();
+      stopLiveEyeLoop();
+      stopShimmerLoop();
+      stopReveal();
+      if (state.activeApp !== "ascii") switchApp("ascii");
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+      state.webcamStream = stream;
+      state.rawSourceEl = null;
+      setBgStatus("", "");
+      sourceVideo.srcObject = stream;
+      sourceVideo.muted = true;
+      await sourceVideo.play();
+      state.sourceType = "video";
+      state.sourceEl = sourceVideo;
+      state.sourceW = sourceVideo.videoWidth || 640;
+      state.sourceH = sourceVideo.videoHeight || 480;
+      sourceBadge.textContent = "Live Cam";
+      if (webcamLabel) webcamLabel.textContent = "Stop Cam";
+      btnVideoToggle.hidden = false;
+      updateVideoToggleUI(true);
+      startVideoLoop();
+      Sounds?.play("clasp");
+      showToast("Live camera active — 100% private in browser!", "success");
+    } catch (_err) {
+      showToast("Camera permission denied or unavailable.", "error");
+    }
+  }
+
+  function downloadSvg() {
+    if (state.activeApp === "templates") {
+      showToast("Switch to Photo / Video ASCII to save an SVG!");
+      return;
+    }
+    if (!state.currentFrame) return;
+    const svg = Engine.buildSvgExport(state.currentFrame, getRenderOptions());
+    const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.download = `ascii-art-${Date.now()}.svg`;
+    a.href = url;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    Sounds?.play("bloom");
+    showToast("Vector SVG saved!", "success");
+  }
+
+  function handleCopyDiscordBlock() {
+    if (state.activeApp === "templates") {
+      handleCopyTextOrPrompt();
+      return;
+    }
+    if (!state.currentFrame) return;
+    copyPlainText("```\n" + state.currentFrame.lines.join("\n") + "\n```", "Discord / Slack code block copied!");
   }
 
   function getRenderOptions(extra = {}) {
@@ -1055,6 +1141,7 @@
       switchApp("ascii");
     }
     stopVideoLoop();
+    stopWebcam();
     stopLiveEyeLoop();
     stopShimmerLoop();
     if (state.videoUrl) {
@@ -1456,6 +1543,8 @@
     chkGlow.checked = state.settings.glow;
     if (chkShimmer) chkShimmer.checked = state.settings.shimmer;
     if (chkScanlines) chkScanlines.checked = state.settings.scanlines;
+    if (chkEdges) chkEdges.checked = Boolean(state.settings.edges);
+    if (chkDither) chkDither.checked = Boolean(state.settings.dither);
     selReveal.value = state.settings.reveal;
     inputNote.value = state.settings.note;
     inputFrom.value = state.settings.from;
@@ -1652,6 +1741,19 @@
       Sounds?.play("tink");
       computeAndRender(false);
     });
+    chkEdges?.addEventListener("change", () => {
+      state.settings.edges = chkEdges.checked;
+      Sounds?.play("tink");
+      computeAndRender(false);
+    });
+    chkDither?.addEventListener("change", () => {
+      state.settings.dither = chkDither.checked;
+      Sounds?.play("tink");
+      computeAndRender(false);
+    });
+    btnWebcam?.addEventListener("click", toggleWebcam);
+    $("btnDownloadSvg")?.addEventListener("click", downloadSvg);
+    $("btnCopyDiscord")?.addEventListener("click", handleCopyDiscordBlock);
     reelPresetGrid?.addEventListener("click", (e) => {
       const btn = e.target.closest(".preset-btn");
       if (!btn) return;

@@ -32,7 +32,10 @@
     letter:  { accent: "#ff4f7a", hsl: "345deg 100% 65%", g1: "#ff2e62", g2: "#ff8fa3", g3: "#fbbf24", rgb: "255, 194, 210" },
     bouquet: { accent: "#ff9b7a", hsl: "15deg 100% 74%",  g1: "#ff705c", g2: "#fbbf24", g3: "#f472b6", rgb: "255, 214, 196" },
     morpho:  { accent: "#58b8ff", hsl: "205deg 100% 67%", g1: "#38bdf8", g2: "#818cf8", g3: "#e879f9", rgb: "184, 224, 255" },
-    knight:  { accent: "#ff5f7e", hsl: "348deg 100% 69%", g1: "#fb7185", g2: "#fde68a", g3: "#c084fc", rgb: "255, 214, 224" },
+    knight:    { accent: "#ff5f7e", hsl: "348deg 100% 69%", g1: "#fb7185", g2: "#fde68a", g3: "#c084fc", rgb: "255, 214, 224" },
+    galaxy:    { accent: "#ff66b2", hsl: "330deg 100% 70%", g1: "#ff4f9e", g2: "#a78bfa", g3: "#38bdf8", rgb: "255, 200, 232" },
+    sakura:    { accent: "#ffb3d1", hsl: "336deg 100% 85%", g1: "#ff99ca", g2: "#fecdd3", g3: "#c084fc", rgb: "255, 218, 234" },
+    fireworks: { accent: "#fbbf24", hsl: "43deg 96% 56%",  g1: "#fbbf24", g2: "#fb7185", g3: "#38bdf8", rgb: "253, 230, 170" },
   };
 
   let activeTheme = THEMES.mono;
