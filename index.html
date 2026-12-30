@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261230i" />
+  <link rel="stylesheet" href="style.css?v=20261230m" />
   <link rel="stylesheet" href="studio-fx.css?v=20261230i" />
   <script>
     // Apply saved theme & zero-flash viewer boot BEFORE first paint!
@@ -136,6 +136,11 @@
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>
             <span id="dockRecordLabel">Video</span>
           </button>
+          <div class="zoom-pill-group ascii-only-control" role="group" aria-label="Canvas zoom controls">
+            <button type="button" class="dock-btn zoom-step-btn" id="btnZoomOut" title="Zoom out (−)">−</button>
+            <button type="button" class="dock-btn zoom-readout-btn" id="btnZoomReset" title="Reset zoom to 100% (0)">100%</button>
+            <button type="button" class="dock-btn zoom-step-btn" id="btnZoomIn" title="Zoom in (+)">+</button>
+          </div>
           <button type="button" class="dock-btn" id="btnCopyImageDock" title="Copy rendered PNG image">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
             <span>Copy Image</span>
@@ -173,6 +178,11 @@
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
             <span>Replay</span>
           </button>
+          <div class="zoom-pill-group viewer-zoom-group ascii-only-control" role="group" aria-label="Zoom controls">
+            <button type="button" class="dock-btn zoom-step-btn" id="btnViewerZoomOut" title="Zoom out">−</button>
+            <button type="button" class="dock-btn zoom-readout-btn" id="btnViewerZoomReset" title="Reset zoom">100%</button>
+            <button type="button" class="dock-btn zoom-step-btn" id="btnViewerZoomIn" title="Zoom in">+</button>
+          </div>
           <button type="button" class="btn btn-ghost btn-sm" id="btnViewerCopy">
             <span>Copy Image</span>
           </button>
@@ -379,7 +389,24 @@
                 <label for="rngCols">Resolution (Columns)</label>
                 <span id="valCols">120</span>
               </div>
-              <input type="range" id="rngCols" min="40" max="200" step="2" value="120" />
+              <input type="range" id="rngCols" min="40" max="260" step="2" value="120" />
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-head">
+                <label for="rngZoom">Photo Zoom</label>
+                <div class="slider-head-right">
+                  <span id="valZoom">1.0×</span>
+                  <button type="button" class="link-btn" id="btnZoomResetSide" title="Reset zoom">1×</button>
+                </div>
+              </div>
+              <input type="range" id="rngZoom" min="1" max="5" step="0.05" value="1" />
+              <label class="toggle zoom-detail-toggle">
+                <input type="checkbox" id="chkZoomDetail" checked />
+                <span class="toggle-ui"></span>
+                <span>Smaller pixels as you zoom</span>
+              </label>
+              <p class="panel-hint zoom-hint">Pinch with 2 fingers on mobile, scroll wheel, or drag when zoomed — recorded live in Video!</p>
             </div>
 
             <div class="slider-field">
@@ -651,12 +678,12 @@
   <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
 
   <script src="codec.js?v=20261230f"></script>
-  <script src="ascii-engine.js?v=20261230f"></script>
-  <script src="ascii-reel-animator.js?v=20261230f"></script>
+  <script src="ascii-engine.js?v=20261230m"></script>
+  <script src="ascii-reel-animator.js?v=20261230m"></script>
   <script src="face-bg-processor.js?v=20261230f"></script>
   <script src="word-templates.js?v=20261230f"></script>
   <script src="studio-sounds.js?v=20261230f"></script>
-  <script src="studio-fx.js?v=20261230f"></script>
-  <script src="app.js?v=20261230l"></script>
+  <script src="studio-fx.js?v=20261230m"></script>
+  <script src="app.js?v=20261230m"></script>
 </body>
 </html>

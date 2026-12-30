@@ -684,6 +684,20 @@ body.mode-viewer .stage-wrap {
   overflow: hidden;
 }
 
+body.app-ascii .canvas-frame {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body.app-ascii .canvas-frame.is-zoomed {
+  cursor: grab;
+}
+
+body.app-ascii .canvas-frame.is-zoomed.is-panning {
+  cursor: grabbing;
+}
+
 body.app-templates .canvas-frame {
   cursor: grab;
   touch-action: none;
@@ -852,6 +866,58 @@ body.app-templates .fx-bar {
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
+}
+
+body.app-templates .ascii-only-control {
+  display: none !important;
+}
+
+.zoom-pill-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 0 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.zoom-step-btn {
+  padding: 0 8px;
+  min-width: 26px;
+  justify-content: center;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.zoom-readout-btn {
+  padding: 0 6px;
+  min-width: 44px;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.viewer-zoom-group .dock-btn {
+  height: 28px;
+  color: rgba(244, 244, 246, 0.92);
+}
+
+.slider-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.zoom-detail-toggle {
+  margin-top: 8px;
+}
+
+.zoom-hint {
+  margin-top: 5px !important;
+  font-size: 10.5px;
+  line-height: 1.35;
 }
 
 .dock-btn:hover {
@@ -2099,6 +2165,11 @@ html[data-theme="light"] .dock-btn {
 
 html[data-theme="light"] .dock-btn:hover {
   background: rgba(15, 23, 42, 0.08);
+}
+
+html[data-theme="light"] .zoom-pill-group {
+  background: rgba(15, 23, 42, 0.055);
+  border-color: rgba(15, 23, 42, 0.1);
 }
 
 html[data-theme="light"] .modal-backdrop {

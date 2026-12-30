@@ -254,7 +254,8 @@
       this.palette = palette || this.palette;
       this.onFrameHook = opts.onFrameHook || null;
       this.onTransitionChange = opts.onTransitionChange || null;
-      this.prepareFrameMeta(frame, opts.faceBox || null);
+      this.lastFaceBox = opts.faceBox || null;
+      this.prepareFrameMeta(frame, this.lastFaceBox);
 
       if (opts.restart !== false) this.startTime = performance.now();
       this.active = true;
@@ -268,7 +269,7 @@
       if (!frame) return;
       this.frame = frame;
       if (!this.meta || this.meta.cols !== frame.cols || this.meta.rows !== frame.rows) {
-        this.prepareFrameMeta(frame, null);
+        this.prepareFrameMeta(frame, this.lastFaceBox || null);
       } else {
         const { rank, cols, rows } = this.meta;
         for (let r = 0; r < rows; r++) {
@@ -373,7 +374,7 @@
       const shimmerOn = Boolean(opts.shimmer);
       const useGlow = Boolean(opts.glow);
 
-      const fontSize = clamp(Math.floor(1140 / Math.max(cols * 0.62, 1)), 7, 15);
+      const fontSize = clamp(Math.floor(1140 / Math.max(cols * 0.62, 1)), 6, 15);
       const cellW = fontSize * 0.62;
       const cellH = fontSize * 1.18;
       const padX = Math.round(fontSize * 1.5);
@@ -704,9 +705,17 @@
       ctx.fillStyle = this.palette.bg || "#000000";
       ctx.fillRect(0, 0, targetW, targetH);
 
+      // Combine live user pinch/wheel zoom & pan right into canvas pixels (recorded in video!)
+      const viewZoom = clamp(Number(opts.viewZoom) || 1, 1, 6);
+      const viewPanX = Number(opts.viewPanX) || 0;
+      const viewPanY = Number(opts.viewPanY) || 0;
+      const totalZoom = camZoom * viewZoom;
+      const totalPanX = viewPanX * targetW + camPanX * viewZoom;
+      const totalPanY = viewPanY * targetH + camPanY * viewZoom;
+
       ctx.save();
-      ctx.translate(targetW * 0.5 + camPanX, targetH * 0.5 + camPanY);
-      ctx.scale(camZoom, camZoom);
+      ctx.translate(targetW * 0.5 + totalPanX, targetH * 0.5 + totalPanY);
+      ctx.scale(totalZoom, totalZoom);
       ctx.translate(-targetW * 0.5, -targetH * 0.5);
 
       // 1. Crisp base ASCII layer

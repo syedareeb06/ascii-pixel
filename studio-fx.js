@@ -989,7 +989,12 @@
     if (!frame) return;
     frame.classList.add("rb-tilt-ready");
     frame.addEventListener("pointermove", (e) => {
-      if (lensController.enabled || document.body.classList.contains("app-templates")) {
+      if (
+        lensController.enabled ||
+        e.pointerType === "touch" ||
+        frame.classList.contains("is-zoomed") ||
+        document.body.classList.contains("app-templates")
+      ) {
         frame.style.transform = "";
         return;
       }

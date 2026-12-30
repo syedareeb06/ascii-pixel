@@ -51,7 +51,7 @@
   function convertSourceToAscii(source, srcWidth, srcHeight, settings) {
     if (!source || !srcWidth || !srcHeight) return null;
 
-    const cols = clamp(Math.round(Number(settings.cols) || 120), 24, 240);
+    const cols = clamp(Math.round(Number(settings.cols) || 120), 24, 420);
     const isBraille = settings.charset === "braille";
     const brightnessShift = Number(settings.brightness) || 0;
     const contrast = Number(settings.contrast) || 1;
@@ -64,7 +64,7 @@
     // Braille encodes a real 2×4 pixel matrix per Unicode glyph (8× higher detail!)
     if (isBraille) {
       const subW = cols * 2;
-      const rows = clamp(Math.round((srcHeight / srcWidth) * cols * 0.52), 12, 120);
+      const rows = clamp(Math.round((srcHeight / srcWidth) * cols * 0.52), 12, 180);
       const subH = rows * 4;
       if (sampleCanvas.width !== subW || sampleCanvas.height !== subH) {
         sampleCanvas.width = subW;
@@ -165,7 +165,7 @@
     const rows = clamp(
       Math.round((srcHeight / srcWidth) * cols * charAspect),
       12,
-      160
+      280
     );
 
     if (sampleCanvas.width !== cols || sampleCanvas.height !== rows) {
@@ -287,10 +287,10 @@
     const cols = frame.cols;
     const rows = frame.rows;
 
-    // Choose crisp base font size so exported PNGs look ultra-sharp
+    // Choose crisp base font size so exported PNGs and zoomed views stay ultra-sharp
     const fontSize = options.exportScale
       ? options.exportScale
-      : clamp(Math.floor(1180 / Math.max(cols * 0.62, 1)), 7, 16);
+      : clamp(Math.floor(1180 / Math.max(cols * 0.62, 1)), 6, 16);
     const cellW = fontSize * 0.62;
     const cellH = fontSize * 1.18;
     const padX = Math.round(fontSize * 1.6);
@@ -311,9 +311,25 @@
       canvas.height = targetH;
     }
 
+    const viewZoom = clamp(Number(options.viewZoom) || 1, 1, 6);
+    const viewPanX = Number(options.viewPanX) || 0;
+    const viewPanY = Number(options.viewPanY) || 0;
+    const artH = targetH - footerH;
+
     const ctx = canvas.getContext("2d");
     ctx.fillStyle = palette.bg;
     ctx.fillRect(0, 0, targetW, targetH);
+
+    // Apply live canvas zoom/pan directly inside rendered pixels so video capture records it!
+    ctx.save();
+    if (viewZoom > 1.001) {
+      ctx.beginPath();
+      ctx.rect(0, 0, targetW, artH);
+      ctx.clip();
+      ctx.translate(targetW * 0.5 + viewPanX * targetW, artH * 0.5 + viewPanY * artH);
+      ctx.scale(viewZoom, viewZoom);
+      ctx.translate(-targetW * 0.5, -artH * 0.5);
+    }
 
     ctx.font = `600 ${fontSize}px ${MONO_FONT}`;
     ctx.textBaseline = "top";
@@ -457,12 +473,14 @@
       }
     }
 
+    // Restore zoom/pan transform so scanlines, vignette & caption remain razor-sharp in screen space
+    ctx.restore();
+
     // Optional CRT scanlines + cinematic vignette (viral reel darkroom finish)
     if (scanlines) {
       ctx.save();
       ctx.shadowBlur = 0;
       ctx.fillStyle = "rgba(0, 0, 0, 0.24)";
-      const artH = targetH - footerH;
       for (let y = 0; y < artH; y += 3) {
         ctx.fillRect(0, y, targetW, 1);
       }

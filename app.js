@@ -92,6 +92,16 @@
   const bgStatusPill = $("bgStatusPill");
   const transitionBar = $("transitionBar");
   const rngCols = $("rngCols");
+  const rngZoom = $("rngZoom");
+  const valZoom = $("valZoom");
+  const chkZoomDetail = $("chkZoomDetail");
+  const btnZoomOut = $("btnZoomOut");
+  const btnZoomIn = $("btnZoomIn");
+  const btnZoomReset = $("btnZoomReset");
+  const btnZoomResetSide = $("btnZoomResetSide");
+  const btnViewerZoomOut = $("btnViewerZoomOut");
+  const btnViewerZoomIn = $("btnViewerZoomIn");
+  const btnViewerZoomReset = $("btnViewerZoomReset");
   const rngBrightness = $("rngBrightness");
   const rngContrast = $("rngContrast");
   const rngGamma = $("rngGamma");
@@ -194,6 +204,14 @@
     directShareUrl: "",
     directSharePill: "",
     directShareHint: "",
+    view: {
+      zoom: 1,
+      panX: 0,
+      panY: 0,
+      autoDetail: true,
+      detailTimer: null,
+      lastDetailCols: 0,
+    },
     settings: {
       charset: "digits",
       customText: "LOVE ",
@@ -397,6 +415,7 @@
 
     if (isTpl) {
       if (state.isRecording) stopActiveRecording();
+      canvasFrame?.classList.remove("is-zoomed", "is-panning");
       stopWebcam();
       stopReveal();
       stopVideoLoop();
@@ -628,8 +647,131 @@
       timeTick: state.timeTick,
       note: state.settings.note,
       from: state.settings.from,
+      viewZoom: state.view.zoom,
+      viewPanX: state.view.panX,
+      viewPanY: state.view.panY,
       ...extra,
     };
+  }
+
+  // ---------- Live Zoom, Pinch & Auto-Detail Scaling ----------
+
+  function clampZoom(z) {
+    return Math.max(1, Math.min(5, Number(z) || 1));
+  }
+
+  function clampPan(zoom, px, py) {
+    if (zoom <= 1.001) return { panX: 0, panY: 0 };
+    const maxPan = Math.max(0, (zoom - 1) * 0.5);
+    return {
+      panX: Math.max(-maxPan, Math.min(maxPan, px)),
+      panY: Math.max(-maxPan, Math.min(maxPan, py)),
+    };
+  }
+
+  function getEffectiveCols(zoom = state.view.zoom) {
+    const base = Math.max(24, Number(state.settings.cols) || 112);
+    if (!state.view.autoDetail || zoom <= 1.05 || state.sourceType === "video") return base;
+    if (state.viewMode === "viewer" || !state.sourceEl) return base;
+    const isMobile = window.matchMedia?.("(max-width: 900px)").matches;
+    const isBraille = state.settings.charset === "braille";
+    const maxCols = isBraille ? (isMobile ? 160 : 220) : isMobile ? 250 : 380;
+    return Math.min(maxCols, Math.max(base, Math.round(base * zoom)));
+  }
+
+  function syncZoomUI() {
+    const z = state.view.zoom;
+    const pct = `${Math.round(z * 100)}%`;
+    const isZoomed = z > 1.01;
+    canvasFrame?.classList.toggle("is-zoomed", isZoomed && state.activeApp === "ascii");
+    if (btnZoomReset) btnZoomReset.textContent = pct;
+    if (btnViewerZoomReset) btnViewerZoomReset.textContent = pct;
+    if (valZoom) valZoom.textContent = `${z.toFixed(1)}×`;
+    if (rngZoom && Math.abs(Number(rngZoom.value) - z) > 0.01) {
+      rngZoom.value = String(z.toFixed(2));
+      FX?.syncRanges?.();
+    }
+    if (chkZoomDetail) chkZoomDetail.checked = state.view.autoDetail;
+  }
+
+  function applyCurrentZoomRender() {
+    if (state.activeApp !== "ascii" || !state.currentFrame) return;
+    if (reelAnim?.active && REEL_MODES.has(state.settings.reveal) && state.sourceType !== "video") {
+      reelAnim.updateOptions(getRenderOptions({ includeCaption: false }));
+    } else if (!state.revealRaf) {
+      Engine.renderFrameToCanvas(canvas, state.currentFrame, getRenderOptions({ includeCaption: false }), 1, "none");
+    }
+  }
+
+  function scheduleZoomDetailUpgrade(delayMs = 140) {
+    if (state.view.detailTimer) clearTimeout(state.view.detailTimer);
+    if (!state.sourceEl || state.sourceType === "video" || state.viewMode === "viewer") return;
+    // Keep canvas resolution locked while MediaRecorder is active so MP4/WebM never drops frames
+    if (state.isRecording) return;
+    state.view.detailTimer = setTimeout(() => {
+      state.view.detailTimer = null;
+      if (state.activeApp !== "ascii" || !state.sourceEl || state.sourceType === "video" || state.isRecording) return;
+      const targetCols = getEffectiveCols(state.view.zoom);
+      if (state.currentFrame && Math.abs(state.currentFrame.cols - targetCols) <= 4) return;
+      const nextFrame = Engine.convertSourceToAscii(
+        state.sourceEl,
+        state.sourceW,
+        state.sourceH,
+        { ...state.settings, cols: targetCols }
+      );
+      if (!nextFrame) return;
+      state.currentFrame = nextFrame;
+      state.view.lastDetailCols = nextFrame.cols;
+      updateAsciiStats(nextFrame);
+      if (reelAnim?.active && REEL_MODES.has(state.settings.reveal)) {
+        reelAnim.updateOptions(getRenderOptions({ includeCaption: false }));
+        reelAnim.updateLiveFrame(nextFrame);
+      } else {
+        Engine.renderFrameToCanvas(canvas, nextFrame, getRenderOptions({ includeCaption: false }), 1, "none");
+      }
+    }, delayMs);
+  }
+
+  function setViewZoom(nextZoom, anchorUx = 0, anchorUy = 0, opts = {}) {
+    const z1 = state.view.zoom;
+    const z2 = clampZoom(nextZoom);
+    if (z2 <= 1.005) {
+      state.view.zoom = 1;
+      state.view.panX = 0;
+      state.view.panY = 0;
+    } else {
+      // Pin the exact spot under the user's fingers / cursor while zooming
+      const rawPanX = anchorUx - ((anchorUx - state.view.panX) / z1) * z2;
+      const rawPanY = anchorUy - ((anchorUy - state.view.panY) / z1) * z2;
+      const clamped = clampPan(z2, rawPanX, rawPanY);
+      state.view.zoom = z2;
+      state.view.panX = clamped.panX;
+      state.view.panY = clamped.panY;
+    }
+    syncZoomUI();
+    if (state.currentFrame) updateAsciiStats(state.currentFrame);
+    applyCurrentZoomRender();
+    if (!opts.skipDetail) scheduleZoomDetailUpgrade(opts.immediate ? 10 : 140);
+  }
+
+  function resetViewZoom(skipRender = false) {
+    if (state.view.detailTimer) {
+      clearTimeout(state.view.detailTimer);
+      state.view.detailTimer = null;
+    }
+    state.view.zoom = 1;
+    state.view.panX = 0;
+    state.view.panY = 0;
+    state.view.lastDetailCols = 0;
+    syncZoomUI();
+    if (!skipRender && state.activeApp === "ascii") {
+      if (state.sourceEl && state.currentFrame && state.currentFrame.cols !== state.settings.cols) {
+        computeAndRender(false);
+      } else {
+        applyCurrentZoomRender();
+        if (state.currentFrame) updateAsciiStats(state.currentFrame);
+      }
+    }
   }
 
   function playReveal(frame) {
@@ -776,7 +918,10 @@
 
   function updateAsciiStats(frame) {
     if (!frame) return;
-    gridStats.textContent = `${frame.cols} × ${frame.rows} chars`;
+    const z = state.view.zoom;
+    gridStats.textContent = z > 1.01
+      ? `${frame.cols} × ${frame.rows} · ${z.toFixed(1)}×`
+      : `${frame.cols} × ${frame.rows} chars`;
   }
 
   function applyPaletteFrameBg() {
@@ -787,11 +932,14 @@
   function computeAndRender(withReveal = false) {
     if (state.activeApp !== "ascii" || !state.sourceEl) return;
     applyPaletteFrameBg();
+    const effectiveCols = getEffectiveCols(state.view.zoom);
     const frame = Engine.convertSourceToAscii(
       state.sourceEl,
       state.sourceW,
       state.sourceH,
-      state.settings
+      effectiveCols !== state.settings.cols
+        ? { ...state.settings, cols: effectiveCols }
+        : state.settings
     );
     if (!frame) return;
     state.currentFrame = frame;
@@ -850,6 +998,7 @@
     sourceBadge.textContent = "Live Eye";
     btnVideoToggle.hidden = false;
     updateVideoToggleUI(true);
+    resetViewZoom(true);
     computeAndRender(true);
   }
 
@@ -873,6 +1022,7 @@
     state.sourceW = pCanvas.width;
     state.sourceH = pCanvas.height;
     sourceBadge.textContent = "Numbers Face";
+    resetViewZoom(true);
     computeAndRender(true);
   }
 
@@ -1489,6 +1639,7 @@
         raw.height = img.naturalHeight || img.height;
         raw.getContext("2d").drawImage(img, 0, 0);
         URL.revokeObjectURL(url);
+        resetViewZoom(true);
         processAndApplyImage(raw, raw.width, raw.height, true, true);
       };
       img.onerror = () => {
@@ -1734,6 +1885,14 @@
       compactShareWrap.hidden = false;
       if (!state.currentFrame) return;
       let frameToEncode = state.currentFrame;
+      if (state.sourceEl && state.sourceW && state.sourceH && state.currentFrame.cols > state.settings.cols) {
+        frameToEncode = Engine.convertSourceToAscii(
+          state.sourceEl,
+          state.sourceW,
+          state.sourceH,
+          state.settings
+        );
+      }
       if (chkCompactShare.checked && state.sourceEl && state.sourceW && state.sourceH) {
         // Optional lighter link while still keeping sharp portrait detail
         const maxCols = state.settings.colorMode === "rgb" ? 104 : 116;
@@ -1821,6 +1980,7 @@
 
     applyPaletteFrameBg();
     FX?.setTheme(state.settings.colorMode);
+    resetViewZoom(true);
     const hasNote = Boolean(state.settings.note.trim() || state.settings.from.trim());
     viewerNoteText.textContent = state.settings.note.trim();
     viewerFromText.textContent = state.settings.from.trim() ? `— ${state.settings.from.trim()}` : "";
@@ -1917,6 +2077,7 @@
       b.classList.toggle("active", b.dataset.fx === state.settings.reveal);
       b.classList.remove("is-cycling");
     });
+    syncZoomUI();
     FX?.syncRanges();
   }
 
@@ -2262,6 +2423,185 @@
       valCols.textContent = rngCols.value;
       computeAndRender(false);
     });
+    rngZoom?.addEventListener("input", () => {
+      setViewZoom(Number(rngZoom.value), 0, 0, { skipDetail: false });
+    });
+    chkZoomDetail?.addEventListener("change", () => {
+      state.view.autoDetail = chkZoomDetail.checked;
+      Sounds?.play("tink");
+      if (state.view.zoom > 1.01) {
+        if (state.view.autoDetail) scheduleZoomDetailUpgrade(10);
+        else computeAndRender(false);
+      }
+    });
+    const zoomStep = (factor) => {
+      if (state.activeApp !== "ascii") return;
+      Sounds?.play("tink");
+      setViewZoom(state.view.zoom * factor, 0, 0, { immediate: true });
+    };
+    const zoomResetBtn = () => {
+      if (state.activeApp !== "ascii") return;
+      Sounds?.play("tink");
+      resetViewZoom(false);
+    };
+    btnZoomIn?.addEventListener("click", () => zoomStep(1.25));
+    btnZoomOut?.addEventListener("click", () => zoomStep(1 / 1.25));
+    btnZoomReset?.addEventListener("click", zoomResetBtn);
+    btnZoomResetSide?.addEventListener("click", zoomResetBtn);
+    btnViewerZoomIn?.addEventListener("click", () => zoomStep(1.25));
+    btnViewerZoomOut?.addEventListener("click", () => zoomStep(1 / 1.25));
+    btnViewerZoomReset?.addEventListener("click", zoomResetBtn);
+
+    // ----- Native Mobile Pinch-to-Zoom, 1-Finger Pan, Double-Tap & Mouse Wheel -----
+    const getCanvasNorm = (clientX, clientY) => {
+      const r = canvas.getBoundingClientRect();
+      return {
+        ux: (clientX - (r.left + r.width * 0.5)) / Math.max(1, r.width),
+        uy: (clientY - (r.top + r.height * 0.5)) / Math.max(1, r.height),
+        w: Math.max(1, r.width),
+        h: Math.max(1, r.height),
+      };
+    };
+
+    let pinchState = null;
+    let panState = null;
+    let lastTapAt = 0;
+
+    canvasFrame.addEventListener("touchstart", (e) => {
+      if (state.activeApp !== "ascii") return;
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY) || 1;
+        const midX = (t0.clientX + t1.clientX) * 0.5;
+        const midY = (t0.clientY + t1.clientY) * 0.5;
+        const norm = getCanvasNorm(midX, midY);
+        pinchState = {
+          startDist: dist,
+          startZoom: state.view.zoom,
+          anchorArtX: (norm.ux - state.view.panX) / state.view.zoom,
+          anchorArtY: (norm.uy - state.view.panY) / state.view.zoom,
+        };
+        panState = null;
+        canvasFrame.classList.add("is-panning");
+      } else if (e.touches.length === 1) {
+        const now = performance.now();
+        const t0 = e.touches[0];
+        if (now - lastTapAt < 280) {
+          e.preventDefault();
+          lastTapAt = 0;
+          const norm = getCanvasNorm(t0.clientX, t0.clientY);
+          if (state.view.zoom > 1.25) resetViewZoom(false);
+          else setViewZoom(2.5, norm.ux, norm.uy, { immediate: true });
+          Sounds?.play("tink");
+          return;
+        }
+        lastTapAt = now;
+        if (state.view.zoom > 1.01) {
+          e.preventDefault();
+          panState = {
+            startX: t0.clientX,
+            startY: t0.clientY,
+            startPanX: state.view.panX,
+            startPanY: state.view.panY,
+          };
+          canvasFrame.classList.add("is-panning");
+        }
+      }
+    }, { passive: false });
+
+    canvasFrame.addEventListener("touchmove", (e) => {
+      if (state.activeApp !== "ascii") return;
+      if (e.touches.length === 2 && pinchState) {
+        e.preventDefault();
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY) || 1;
+        const nextZoom = clampZoom(pinchState.startZoom * (dist / pinchState.startDist));
+        const midX = (t0.clientX + t1.clientX) * 0.5;
+        const midY = (t0.clientY + t1.clientY) * 0.5;
+        const norm = getCanvasNorm(midX, midY);
+        const clamped = clampPan(
+          nextZoom,
+          norm.ux - pinchState.anchorArtX * nextZoom,
+          norm.uy - pinchState.anchorArtY * nextZoom
+        );
+        state.view.zoom = nextZoom;
+        state.view.panX = clamped.panX;
+        state.view.panY = clamped.panY;
+        syncZoomUI();
+        if (state.currentFrame) updateAsciiStats(state.currentFrame);
+        applyCurrentZoomRender();
+        scheduleZoomDetailUpgrade(180);
+      } else if (e.touches.length === 1 && panState && state.view.zoom > 1.01) {
+        e.preventDefault();
+        const t0 = e.touches[0];
+        const r = canvas.getBoundingClientRect();
+        const dx = (t0.clientX - panState.startX) / Math.max(1, r.width);
+        const dy = (t0.clientY - panState.startY) / Math.max(1, r.height);
+        const clamped = clampPan(state.view.zoom, panState.startPanX + dx, panState.startPanY + dy);
+        state.view.panX = clamped.panX;
+        state.view.panY = clamped.panY;
+        applyCurrentZoomRender();
+      }
+    }, { passive: false });
+
+    const endTouch = (e) => {
+      if (e.touches.length < 2) pinchState = null;
+      if (e.touches.length === 0) {
+        panState = null;
+        canvasFrame.classList.remove("is-panning");
+        if (state.view.zoom <= 1.02) resetViewZoom(false);
+        else scheduleZoomDetailUpgrade(60);
+      }
+    };
+    canvasFrame.addEventListener("touchend", endTouch, { passive: true });
+    canvasFrame.addEventListener("touchcancel", endTouch, { passive: true });
+
+    // Desktop wheel zoom + drag pan + double-click toggle
+    canvasFrame.addEventListener("wheel", (e) => {
+      if (state.activeApp !== "ascii" || !state.currentFrame) return;
+      e.preventDefault();
+      const norm = getCanvasNorm(e.clientX, e.clientY);
+      const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+      setViewZoom(state.view.zoom * factor, norm.ux, norm.uy);
+    }, { passive: false });
+
+    let mousePan = null;
+    canvasFrame.addEventListener("mousedown", (e) => {
+      if (state.activeApp !== "ascii" || state.view.zoom <= 1.01 || e.button !== 0) return;
+      if (e.target.closest?.("button")) return;
+      mousePan = {
+        startX: e.clientX,
+        startY: e.clientY,
+        startPanX: state.view.panX,
+        startPanY: state.view.panY,
+      };
+      canvasFrame.classList.add("is-panning");
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!mousePan || state.activeApp !== "ascii") return;
+      const r = canvas.getBoundingClientRect();
+      const dx = (e.clientX - mousePan.startX) / Math.max(1, r.width);
+      const dy = (e.clientY - mousePan.startY) / Math.max(1, r.height);
+      const clamped = clampPan(state.view.zoom, mousePan.startPanX + dx, mousePan.startPanY + dy);
+      state.view.panX = clamped.panX;
+      state.view.panY = clamped.panY;
+      applyCurrentZoomRender();
+    });
+    window.addEventListener("mouseup", () => {
+      if (!mousePan) return;
+      mousePan = null;
+      canvasFrame.classList.remove("is-panning");
+    });
+    canvasFrame.addEventListener("dblclick", (e) => {
+      if (state.activeApp !== "ascii" || e.target.closest?.("button")) return;
+      const norm = getCanvasNorm(e.clientX, e.clientY);
+      if (state.view.zoom > 1.25) resetViewZoom(false);
+      else setViewZoom(2.5, norm.ux, norm.uy, { immediate: true });
+      Sounds?.play("tink");
+    });
     rngBrightness.addEventListener("input", () => {
       state.settings.brightness = Number(rngBrightness.value);
       valBrightness.textContent = rngBrightness.value;
@@ -2304,6 +2644,7 @@
 
     $("btnResetTune").addEventListener("click", () => {
       Object.assign(state.settings, DEFAULT_TUNE);
+      resetViewZoom(true);
       syncAsciiControls();
       computeAndRender(false);
       showToast("Fine tuning reset.");
@@ -2436,6 +2777,30 @@
         const on = FX?.toggleLens?.() || false;
         btnLensToggle?.classList.toggle("is-active", on);
         Sounds?.play(on ? "clasp" : "unclasp");
+      } else if (
+        (e.key === "+" || e.key === "=") &&
+        state.activeApp === "ascii" &&
+        document.activeElement.tagName !== "INPUT" &&
+        document.activeElement.tagName !== "TEXTAREA" &&
+        shareModal.hidden
+      ) {
+        setViewZoom(state.view.zoom * 1.25, 0, 0, { immediate: true });
+      } else if (
+        e.key === "-" &&
+        state.activeApp === "ascii" &&
+        document.activeElement.tagName !== "INPUT" &&
+        document.activeElement.tagName !== "TEXTAREA" &&
+        shareModal.hidden
+      ) {
+        setViewZoom(state.view.zoom / 1.25, 0, 0, { immediate: true });
+      } else if (
+        e.key === "0" &&
+        state.activeApp === "ascii" &&
+        document.activeElement.tagName !== "INPUT" &&
+        document.activeElement.tagName !== "TEXTAREA" &&
+        shareModal.hidden
+      ) {
+        resetViewZoom(false);
       } else if (
         (e.key === "f" || e.key === "F") &&
         document.activeElement.tagName !== "INPUT" &&
