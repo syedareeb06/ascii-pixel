@@ -30,6 +30,7 @@
   const videoToggleLabel = $("videoToggleLabel");
   const btnCopyTextDock = $("btnCopyTextDock");
   const btnCopyText = $("btnCopyText");
+  const btnLensToggle = $("btnLensToggle");
 
   // Topbar mode tabs & sound
   const tabAscii = $("tabAscii");
@@ -197,6 +198,8 @@
     introScreen.classList.add("is-leaving");
     document.body.classList.remove("is-intro");
     document.body.classList.add("is-entered");
+    FX?.stopIntroAscii?.();
+    Sounds?.play("crystal");
     requestAnimationFrame(() => {
       FX?.syncTabPill();
       FX?.sweepBorderGlow(canvasFrame);
@@ -209,6 +212,7 @@
 
   function skipIntroImmediately() {
     if (!introScreen) return;
+    FX?.stopIntroAscii?.();
     introScreen.hidden = true;
     document.body.classList.remove("is-intro");
     document.body.classList.add("is-entered");
@@ -318,6 +322,13 @@
     asciiControls.hidden = isTpl;
     templateControls.hidden = !isTpl;
     btnCopyTextDock.hidden = isTpl;
+    if (btnLensToggle) {
+      btnLensToggle.hidden = isTpl;
+      if (isTpl) {
+        FX?.setLens?.(false);
+        btnLensToggle.classList.remove("is-active");
+      }
+    }
     btnCopyText.querySelector("span").textContent = isTpl ? "Copy Prompt" : "Copy Text";
 
     if (isTpl) {
@@ -885,6 +896,7 @@
       return;
     }
 
+    Sounds?.play("data");
     const jobId = ++state.bgJobId;
     if (state.bgMode === "keep") {
       setBgStatus("Full scene", "");
@@ -1588,12 +1600,21 @@
     $("btnResetDemo").addEventListener("click", loadDemoEye);
     $("btnFullscreen").addEventListener("click", toggleFullscreen);
 
-    // Stage replay
+    // Stage replay & optical FocusLens
     $("btnReplayReveal").addEventListener("click", () => {
       if (state.activeApp === "templates") {
         if (isEmbeddedTemplate(state.tpl.id)) syncKnightStage(true);
         else tplPlayer.replay();
-      } else if (state.currentFrame) playReveal(state.currentFrame);
+      } else if (state.currentFrame) {
+        Sounds?.play(state.settings.reveal === "numbers-reel" || state.settings.reveal === "glitch-decode" ? "data" : "crystal");
+        playReveal(state.currentFrame);
+      }
+    });
+    btnLensToggle?.addEventListener("click", () => {
+      const on = FX?.toggleLens?.() || false;
+      btnLensToggle.classList.toggle("is-active", on);
+      Sounds?.play(on ? "clasp" : "unclasp");
+      if (on) showToast("Lens ON — move over artwork to inspect digits at 2.6×!");
     });
     btnVideoToggle.addEventListener("click", () => {
       if (state.sourceType === "demo-eye") {
@@ -1674,6 +1695,16 @@
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && !shareModal.hidden) closeShareModal();
       else if (
+        (e.key === "l" || e.key === "L") &&
+        state.activeApp === "ascii" &&
+        document.activeElement.tagName !== "INPUT" &&
+        document.activeElement.tagName !== "TEXTAREA" &&
+        shareModal.hidden
+      ) {
+        const on = FX?.toggleLens?.() || false;
+        btnLensToggle?.classList.toggle("is-active", on);
+        Sounds?.play(on ? "clasp" : "unclasp");
+      } else if (
         (e.key === "f" || e.key === "F") &&
         document.activeElement.tagName !== "INPUT" &&
         document.activeElement.tagName !== "TEXTAREA" &&

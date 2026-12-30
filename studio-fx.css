@@ -680,21 +680,26 @@ input[type="range"]:hover::-webkit-slider-thumb {
   }
 }
 
-/* Reduced motion safety */
+/* ---------- Reduced motion safety ---------- */
 @media (prefers-reduced-motion: reduce) {
   .fx-particles-canvas,
-  .fx-spark-canvas {
+  .fx-spark-canvas,
+  .fx-noise-layer,
+  .fx-intro-ascii-canvas,
+  .rb-focus-lens {
     display: none !important;
   }
 
   .rb-shiny,
+  .rb-aurora-text,
   .rb-star-border::after,
   .intro-screen::before,
   .tpl-card.active .tpl-dot {
     animation: none !important;
   }
 
-  .rb-shiny {
+  .rb-shiny,
+  .rb-aurora-text {
     -webkit-text-fill-color: currentColor;
     background: none;
   }
@@ -702,4 +707,143 @@ input[type="range"]:hover::-webkit-slider-thumb {
   .rb-glare .rb-glare-streak {
     display: none;
   }
+}
+
+/* ---------- GradientASCII Intro Backdrop ---------- */
+
+.fx-intro-ascii-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.72;
+}
+
+.intro-content {
+  z-index: 2;
+}
+
+/* ---------- AuroraText (Magic UI inspired living gradient title) ---------- */
+
+.rb-aurora-text {
+  background-image: linear-gradient(
+    120deg,
+    #fff6fa 0%,
+    #ffb3d9 22%,
+    #c084fc 44%,
+    #7dd3fc 66%,
+    #fde68a 84%,
+    #fff6fa 100%
+  );
+  background-size: 260% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: rbAuroraFlow 7.5s ease-in-out infinite alternate;
+}
+
+@keyframes rbAuroraFlow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 100% 50%; }
+}
+
+/* ---------- Noise (React Bits 35mm Film Grain Overlay) ---------- */
+
+.fx-noise-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 155;
+  opacity: 0.042;
+  mix-blend-mode: overlay;
+  background-repeat: repeat;
+  background-size: 256px 256px;
+}
+
+/* ---------- ProgressiveBlur (Magic UI Sidebar Scroll Edge Fade) ---------- */
+
+.sidebar::before,
+.sidebar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 22px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.sidebar::before {
+  top: 0;
+  background: linear-gradient(to bottom, rgba(12, 12, 18, 0.85), rgba(12, 12, 18, 0));
+}
+
+.sidebar::after {
+  bottom: 0;
+  background: linear-gradient(to top, rgba(12, 12, 18, 0.92), rgba(12, 12, 18, 0));
+}
+
+/* ---------- FocusLens (Liquid-Glass Optical Magnifier over ASCII Canvas) ---------- */
+
+.rb-focus-lens {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 176px;
+  height: 176px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 8;
+  overflow: hidden;
+  opacity: 0;
+  transform: translate3d(-9999px, -9999px, 0) scale(0.75);
+  box-shadow:
+    0 12px 34px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(255, 255, 255, 0.38),
+    inset 0 0 22px rgba(255, 255, 255, 0.12),
+    inset 12px 14px 28px rgba(255, 255, 255, 0.18),
+    inset -12px -14px 28px rgba(0, 0, 0, 0.55);
+  transition: opacity 0.18s ease, scale 0.24s cubic-bezier(0.2, 0.8, 0.2, 1.15);
+  background: #020205;
+}
+
+.rb-focus-lens.visible {
+  opacity: 1;
+}
+
+.rb-focus-lens canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.rb-focus-lens::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 28% 22%, rgba(255, 255, 255, 0.28), transparent 34%),
+    radial-gradient(circle at 50% 50%, transparent 68%, rgba(0, 0, 0, 0.42) 100%);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.65);
+  pointer-events: none;
+}
+
+.canvas-frame.lens-enabled {
+  cursor: none;
+}
+
+.dock-btn.is-active {
+  background: rgba(125, 211, 252, 0.2);
+  color: #a5e6ff;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
+}
+
+/* Smooth 3D tilt container */
+.canvas-frame.rb-tilt-ready {
+  transition: box-shadow 0.55s ease, transform 0.18s ease-out;
+  transform-style: preserve-3d;
+  will-change: transform;
 }

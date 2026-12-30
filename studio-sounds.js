@@ -283,6 +283,41 @@
         { type: "tone", freq: 1318.51, at: 0.597, gain: -9.7, pan: 0.78, partials: [[1, 1, 1], [2.76, 0.024, 0.4]], env: { attack: 0.0025, decay: 0.09 } },
       ],
     },
+
+    crystal: {
+      duration: 2.0,
+      seed: 118,
+      loudness: -21,
+      lowpass: 9000,
+      highpass: 60,
+      reverb: { mix: 0.34, decay: 1.8, predelay: 0.01, damp: 7000 },
+      layers: [
+        { type: "tone", freq: { from: 80, to: 50, time: 0.24 }, at: 0, gain: -6, env: { attack: 0.004, decay: 0.35 } },
+        { type: "tone", freq: 1174.66, at: 0, gain: -3, pan: -0.3, partials: [[1, 1, 1], [2.76, 0.06, 0.4]], env: { attack: 0.0025, decay: 1.1 } },
+        { type: "tone", freq: 1760.0, at: 0, gain: -6, pan: 0.3, partials: [[1, 1, 1], [2.76, 0.06, 0.4]], env: { attack: 0.0025, decay: 0.9 } },
+        { type: "tone", freq: 2349.32, at: 0, gain: -9, pan: 0, partials: [[1, 1, 1], [2.76, 0.06, 0.4]], env: { attack: 0.0025, decay: 0.65 } },
+        { type: "tone", freq: 1567.98, at: 0.12, gain: -15, pan: -0.5, env: { attack: 0.0025, decay: 0.4 } },
+        { type: "tone", freq: 1975.53, at: 0.32, gain: -17, pan: 0.6, env: { attack: 0.0025, decay: 0.45 } },
+      ],
+    },
+
+    data: {
+      duration: 0.42,
+      seed: 313,
+      loudness: -24,
+      lowpass: 5000,
+      highpass: 220,
+      reverb: { mix: 0.08, decay: 0.28, predelay: 0.01, damp: 5000 },
+      layers: [
+        { type: "tone", freq: 659.26, at: 0.0, gain: -8, pan: -0.2, env: { attack: 0.002, decay: 0.02 } },
+        { type: "tone", freq: 1567.98, at: 0.03, gain: -6, pan: 0.1, env: { attack: 0.002, decay: 0.02 } },
+        { type: "tone", freq: 783.99, at: 0.07, gain: -7, pan: -0.1, env: { attack: 0.002, decay: 0.02 } },
+        { type: "tone", freq: 987.77, at: 0.11, gain: -7, pan: 0.3, env: { attack: 0.002, decay: 0.02 } },
+        { type: "tone", freq: 1174.66, at: 0.15, gain: -6, pan: -0.2, env: { attack: 0.002, decay: 0.02 } },
+        { type: "tone", freq: 1567.98, at: 0.19, gain: -5, pan: 0.25, env: { attack: 0.002, decay: 0.022 } },
+        { type: "tone", freq: 1318.51, at: 0.23, gain: -5, pan: 0.0, env: { attack: 0.002, decay: 0.035 } },
+      ],
+    },
   };
 
   const dbToGain = (db) => Math.pow(10, (db || 0) / 20);

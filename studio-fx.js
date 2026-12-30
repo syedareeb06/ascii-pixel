@@ -706,12 +706,312 @@
     });
   }
 
+  /* ---------- 10. GradientASCII Intro Backdrop (React Bits port) ---------- */
+
+  const introAscii = {
+    canvas: null,
+    ctx: null,
+    raf: 0,
+    pointer: { x: -1, y: -1 },
+    running: false,
+    w: 0,
+    h: 0,
+
+    init() {
+      const intro = document.getElementById("introScreen");
+      if (REDUCED || !intro || intro.hidden) return;
+      const c = document.createElement("canvas");
+      c.className = "fx-intro-ascii-canvas";
+      c.setAttribute("aria-hidden", "true");
+      intro.prepend(c);
+      this.canvas = c;
+      this.ctx = c.getContext("2d");
+      this.running = true;
+      this.resize();
+
+      const onMove = (e) => {
+        this.pointer.x = e.clientX;
+        this.pointer.y = e.clientY;
+      };
+      const onResize = () => this.resize();
+      window.addEventListener("pointermove", onMove, { passive: true });
+      window.addEventListener("resize", onResize);
+      this._cleanup = () => {
+        this.running = false;
+        if (this.raf) cancelAnimationFrame(this.raf);
+        this.raf = 0;
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("resize", onResize);
+      };
+      this.loop(performance.now());
+    },
+
+    resize() {
+      if (!this.canvas) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      this.w = window.innerWidth;
+      this.h = window.innerHeight;
+      this.canvas.width = Math.floor(this.w * dpr);
+      this.canvas.height = Math.floor(this.h * dpr);
+      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    },
+
+    stop() {
+      this._cleanup?.();
+    },
+
+    loop(now) {
+      if (!this.running || !this.canvas?.isConnected) return;
+      this.raf = requestAnimationFrame((t) => this.loop(t));
+      const ctx = this.ctx;
+      const w = this.w, h = this.h;
+      const t = now * 0.001;
+      const chars = " .:=+*x08#@";
+      const cellW = 16;
+      const cellH = 22;
+      const cols = Math.ceil(w / cellW);
+      const rows = Math.ceil(h / cellH);
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.font = '600 13px "JetBrains Mono", Consolas, monospace';
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "center";
+
+      const px = this.pointer.x;
+      const py = this.pointer.y;
+
+      for (let r = 0; r < rows; r++) {
+        const y = r * cellH + cellH * 0.5;
+        const ny = y / Math.max(1, h);
+        for (let c = 0; c < cols; c++) {
+          const x = c * cellW + cellW * 0.5;
+          const nx = x / Math.max(1, w);
+
+          // Soft rolling horizon/eclipse ASCII wave
+          const dCenter = Math.hypot((nx - 0.5) * 1.15, ny - 0.48);
+          const wave = Math.sin(nx * 5.2 + t * 0.65) * 0.12 + Math.cos(ny * 4.4 - t * 0.52) * 0.12;
+          let field = Math.max(0, 1 - Math.abs(dCenter - 0.34 - wave * 0.32) * 3.1);
+          field += Math.max(0, (1 - dCenter * 1.9) * 0.32);
+
+          // Interactive cursor glow & scramble
+          let hover = 0;
+          if (px >= 0) {
+            const dp = Math.hypot(x - px, y - py);
+            if (dp < 150) hover = Math.pow(1 - dp / 150, 2);
+          }
+
+          const energy = clamp(field + hover * 0.9, 0, 1);
+          if (energy < 0.16) continue;
+
+          const idx = hover > 0.25
+            ? Math.floor(((r * 37 + c * 17 + Math.floor(t * 16)) % chars.length))
+            : Math.min(chars.length - 1, Math.floor(energy * (chars.length - 1)));
+          const ch = chars[idx];
+          if (ch === " ") continue;
+
+          // Rose → violet → sky aurora tint
+          const mix = clamp(nx * 0.65 + Math.sin(t * 0.4 + ny * 2) * 0.25, 0, 1);
+          const cr = Math.round(255 * (1 - mix * 0.55) + 90 * mix);
+          const cg = Math.round(115 + 100 * mix + hover * 55);
+          const cb = Math.round(188 + 62 * mix);
+          const alpha = clamp(energy * 0.38 + hover * 0.48, 0, 0.85);
+          ctx.fillStyle = `rgba(${cr},${cg},${cb},${alpha.toFixed(3)})`;
+          ctx.fillText(ch, x, y);
+        }
+      }
+    },
+  };
+
+  /* ---------- 11. Noise (React Bits 35mm Film Grain Tile) ---------- */
+
+  function initFilmGrain() {
+    if (REDUCED || document.querySelector(".fx-noise-layer")) return;
+    const size = 256;
+    const c = document.createElement("canvas");
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext("2d");
+    const img = ctx.createImageData(size, size);
+    const d = img.data;
+    let seed = 1013904223;
+    const next = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    for (let i = 0; i < d.length; i += 4) {
+      const v = Math.round(clamp(0.5 + (next() + next() - 1) * 0.9, 0, 1) * 255);
+      d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    const layer = document.createElement("div");
+    layer.className = "fx-noise-layer";
+    layer.setAttribute("aria-hidden", "true");
+    layer.style.backgroundImage = `url(${c.toDataURL("image/png")})`;
+    document.body.appendChild(layer);
+  }
+
+  /* ---------- 12. FocusLens (2.6× Liquid-Glass Optical Magnifier) ---------- */
+
+  const lensController = {
+    enabled: false,
+    el: null,
+    canvas: null,
+    ctx: null,
+    frame: null,
+    target: null,
+    px: 0,
+    py: 0,
+    lx: 0,
+    ly: 0,
+    inside: false,
+    raf: 0,
+
+    init() {
+      const frame = document.getElementById("canvasFrame");
+      const target = document.getElementById("asciiCanvas");
+      if (!frame || !target) return;
+      this.frame = frame;
+      this.target = target;
+
+      const wrap = document.createElement("div");
+      wrap.className = "rb-focus-lens";
+      wrap.setAttribute("aria-hidden", "true");
+      const lc = document.createElement("canvas");
+      lc.width = 352;
+      lc.height = 352;
+      wrap.appendChild(lc);
+      frame.appendChild(wrap);
+      this.el = wrap;
+      this.canvas = lc;
+      this.ctx = lc.getContext("2d");
+
+      frame.addEventListener("pointermove", (e) => {
+        const rect = target.getBoundingClientRect();
+        this.px = e.clientX;
+        this.py = e.clientY;
+        this.inside =
+          this.enabled &&
+          !target.hidden &&
+          e.clientX >= rect.left &&
+          e.clientX <= rect.right &&
+          e.clientY >= rect.top &&
+          e.clientY <= rect.bottom;
+      }, { passive: true });
+      frame.addEventListener("pointerleave", () => {
+        this.inside = false;
+      });
+    },
+
+    setEnabled(flag) {
+      this.enabled = Boolean(flag);
+      this.frame?.classList.toggle("lens-enabled", this.enabled);
+      if (this.enabled) {
+        this.frame.style.transform = "";
+        if (!this.raf) this.loop();
+      } else {
+        this.inside = false;
+        this.el?.classList.remove("visible");
+        if (this.raf) {
+          cancelAnimationFrame(this.raf);
+          this.raf = 0;
+        }
+      }
+      return this.enabled;
+    },
+
+    toggle() {
+      return this.setEnabled(!this.enabled);
+    },
+
+    loop() {
+      if (!this.enabled) {
+        this.raf = 0;
+        return;
+      }
+      this.raf = requestAnimationFrame(() => this.loop());
+      if (!this.inside || this.target.hidden || !this.target.width) {
+        this.el.classList.remove("visible");
+        return;
+      }
+      const fRect = this.frame.getBoundingClientRect();
+      const tRect = this.target.getBoundingClientRect();
+      const diameter = 176;
+      const half = diameter / 2;
+
+      // Smooth damped tracking
+      const targetX = this.px - fRect.left;
+      const targetY = this.py - fRect.top;
+      this.lx += (targetX - this.lx) * 0.28;
+      this.ly += (targetY - this.ly) * 0.28;
+
+      this.el.style.transform = `translate3d(${(this.lx - half).toFixed(1)}px, ${(this.ly - half).toFixed(1)}px, 0)`;
+      this.el.classList.add("visible");
+
+      // Sample live pixels straight from #asciiCanvas at 2.6× zoom!
+      const zoom = 2.6;
+      const u = clamp((this.px - tRect.left) / Math.max(1, tRect.width), 0, 1);
+      const v = clamp((this.py - tRect.top) / Math.max(1, tRect.height), 0, 1);
+      const srcX = u * this.target.width;
+      const srcY = v * this.target.height;
+      const scaleX = this.target.width / Math.max(1, tRect.width);
+      const scaleY = this.target.height / Math.max(1, tRect.height);
+      const sampleW = (diameter / zoom) * scaleX;
+      const sampleH = (diameter / zoom) * scaleY;
+
+      const ctx = this.ctx;
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(
+        this.target,
+        srcX - sampleW / 2,
+        srcY - sampleH / 2,
+        sampleW,
+        sampleH,
+        0,
+        0,
+        this.canvas.width,
+        this.canvas.height
+      );
+    },
+  };
+
+  /* ---------- 13. TiltedCard Gentle 3D Stage Tilt ---------- */
+
+  function initStageTilt() {
+    if (REDUCED) return;
+    const frame = document.getElementById("canvasFrame");
+    if (!frame) return;
+    frame.classList.add("rb-tilt-ready");
+    frame.addEventListener("pointermove", (e) => {
+      if (lensController.enabled || document.body.classList.contains("app-templates")) {
+        frame.style.transform = "";
+        return;
+      }
+      const rect = frame.getBoundingClientRect();
+      const nx = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
+      const ny = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
+      const ry = nx * 5.2;
+      const rx = -ny * 4.4;
+      frame.style.transform = `perspective(1100px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+    }, { passive: true });
+    frame.addEventListener("pointerleave", () => {
+      frame.style.transform = "";
+    });
+  }
+
   /* ---------- Boot ---------- */
 
   function init() {
     particlesEngine.init();
     sparkEngine.init();
     initSpotlightTracker();
+    introAscii.init();
+    initFilmGrain();
+    lensController.init();
+    initStageTilt();
 
     // Spotlight on sidebar panels & upload box
     document.querySelectorAll(".panel").forEach((p) => bindSpotlight(p, 72));
@@ -738,11 +1038,11 @@
     bindMagnet(document.getElementById("btnShareTop"), 0.2, 6);
     bindMagnet(document.getElementById("btnSplashOpen"), 0.24, 9);
 
-    // ShinyText sheen on brand & intro & splash headings
-    document.querySelector(".intro-title")?.classList.add("rb-shiny");
+    // ShinyText / AuroraText sheen on brand & intro & splash headings
+    document.querySelector(".intro-title")?.classList.add("rb-aurora-text");
     document.querySelector(".brand-name")?.classList.add("rb-shiny");
     document.querySelector(".splash-kicker")?.classList.add("rb-shiny");
-    document.querySelector(".splash-name")?.classList.add("rb-shiny");
+    document.querySelector(".splash-name")?.classList.add("rb-aurora-text");
 
     // Subtle DecryptedText scramble on brand hover
     const brand = document.querySelector(".brand");
@@ -781,5 +1081,8 @@
     decorateCards,
     staggerPanels,
     sweepBorderGlow,
+    stopIntroAscii: () => introAscii.stop(),
+    toggleLens: () => lensController.toggle(),
+    setLens: (flag) => lensController.setEnabled(flag),
   };
 })(window);
