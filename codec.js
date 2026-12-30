@@ -136,16 +136,27 @@
 
   async function encodePayload(frame, options) {
     const payload = {
-      v: 1,
+      v: 2,
       cols: frame.cols,
       rows: frame.rows,
       lines: frame.lines,
       cm: options.colorMode || "mono",
+      cs: options.charset || "classic",
       g: options.glow ? 1 : 0,
-      rv: options.reveal || "scan",
+      sh: options.shimmer ? 1 : 0,
+      sl: options.scanlines ? 1 : 0,
+      rv: options.reveal || "vortex",
       n: (options.note || "").trim(),
       f: (options.from || "").trim(),
     };
+    if (options.faceBox && typeof options.faceBox.x === "number") {
+      payload.fb = [
+        Math.round(options.faceBox.x * 1000) / 1000,
+        Math.round(options.faceBox.y * 1000) / 1000,
+        Math.round(options.faceBox.w * 1000) / 1000,
+        Math.round(options.faceBox.h * 1000) / 1000,
+      ];
+    }
     if (options.colorMode === "rgb" && frame.colors) {
       payload.rgb = packColors12(frame.lines, frame.colors);
     }
@@ -161,12 +172,21 @@
       lines: data.lines,
       colors: data.rgb ? unpackColors12(data.lines, data.rgb) : null,
     };
+    const hasV2 = Number(data.v) >= 2;
+    const faceBox =
+      Array.isArray(data.fb) && data.fb.length === 4
+        ? { x: data.fb[0], y: data.fb[1], w: data.fb[2], h: data.fb[3] }
+        : null;
     return {
       frame,
       options: {
         colorMode: data.cm || "mono",
+        charset: data.cs || "classic",
         glow: Boolean(data.g),
-        reveal: data.rv || "scan",
+        shimmer: hasV2 ? Boolean(data.sh) : true,
+        scanlines: hasV2 ? Boolean(data.sl) : true,
+        reveal: data.rv || "vortex",
+        faceBox,
         note: data.n || "",
         from: data.f || "",
       },

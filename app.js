@@ -892,10 +892,84 @@
     bgStatusPill.className = "bg-status-pill" + (kind ? ` is-${kind}` : "");
   }
 
-  async function processAndApplyImage(rawEl, rawW, rawH, toastOnDone = true) {
+  /**
+   * Smart per-photo auto-calibration: analyzes luminance range, mean brightness,
+   * saturation, and aspect ratio to pick the cleanest, sharpest default settings
+   * for any uploaded or pasted photo (while keeping Full Scene & user's animation!).
+   */
+  function computeAutoBestSettings(canvasEl, w, h) {
+    try {
+      const sw = 64;
+      const sh = Math.max(16, Math.round((h / Math.max(1, w)) * sw));
+      const tmp = document.createElement("canvas");
+      tmp.width = sw;
+      tmp.height = sh;
+      const tctx = tmp.getContext("2d", { willReadFrequently: true });
+      tctx.drawImage(canvasEl, 0, 0, sw, sh);
+      const data = tctx.getImageData(0, 0, sw, sh).data;
+
+      const hist = new Uint32Array(256);
+      let sumSat = 0;
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        const lum = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+        hist[lum]++;
+        const mx = Math.max(r, g, b);
+        const mn = Math.min(r, g, b);
+        if (mx > 25) sumSat += (mx - mn) / mx;
+        count++;
+      }
+
+      let acc = 0, p05 = 0, p95 = 255;
+      for (let i = 0; i < 256; i++) {
+        acc += hist[i];
+        if (acc >= count * 0.05) { p05 = i; break; }
+      }
+      acc = 0;
+      for (let i = 255; i >= 0; i--) {
+        acc += hist[i];
+        if (acc >= count * 0.05) { p95 = i; break; }
+      }
+      const span = Math.max(40, p95 - p05);
+      const mid = (p05 + p95) * 0.5;
+      const avgSat = sumSat / Math.max(1, count);
+
+      // Gentle smart contrast & brightness correction so dark/flat photos shine
+      const contrast = Math.min(1.65, Math.max(1.12, +(210 / span).toFixed(2)));
+      const brightness = Math.round(Math.min(28, Math.max(-24, (124 - mid) * 0.45)));
+      const gamma = mid < 95 ? 1.18 : mid > 170 ? 0.92 : 1.05;
+      const aspect = w / Math.max(1, h);
+      const cols = aspect >= 1.45 ? 124 : aspect >= 0.95 ? 112 : 94;
+
+      return {
+        cols,
+        brightness,
+        contrast,
+        gamma,
+        glow: true,
+        shimmer: true,
+        scanlines: true,
+        invert: false,
+        // Pick vivid RGB automatically for colorful photos; crisp Mono/Ice for B&W/moody portraits
+        colorMode: avgSat >= 0.24 ? "rgb" : state.settings.colorMode || "mono",
+      };
+    } catch (_err) {
+      return {};
+    }
+  }
+
+  async function processAndApplyImage(rawEl, rawW, rawH, toastOnDone = true, autoTune = false) {
     state.rawSourceEl = rawEl;
     state.rawSourceW = rawW;
     state.rawSourceH = rawH;
+
+    if (autoTune) {
+      const best = computeAutoBestSettings(rawEl, rawW, rawH);
+      Object.assign(state.settings, best);
+      syncAsciiControls();
+      FX?.setTheme(state.settings.colorMode);
+    }
 
     if (!BgProc) {
       state.sourceType = "image";
@@ -1002,7 +1076,7 @@
         raw.height = img.naturalHeight || img.height;
         raw.getContext("2d").drawImage(img, 0, 0);
         URL.revokeObjectURL(url);
-        processAndApplyImage(raw, raw.width, raw.height, true);
+        processAndApplyImage(raw, raw.width, raw.height, true, true);
       };
       img.onerror = () => {
         URL.revokeObjectURL(url);
@@ -1222,7 +1296,7 @@
       if (!state.currentFrame) return;
       let frameToEncode = state.currentFrame;
       if (chkCompactShare.checked && state.sourceEl && state.sourceW && state.sourceH) {
-        const maxCols = state.settings.colorMode === "rgb" ? 68 : 96;
+        const maxCols = state.settings.colorMode === "rgb" ? 72 : 104;
         if (state.settings.cols > maxCols) {
           frameToEncode = Engine.convertSourceToAscii(
             state.sourceEl,
@@ -1232,7 +1306,10 @@
           );
         }
       }
-      const token = await Codec.encodePayload(frameToEncode, state.settings);
+      const token = await Codec.encodePayload(frameToEncode, {
+        ...state.settings,
+        faceBox: state.lastFaceBox,
+      });
       const url = `${base}#s=${token}`;
       state.latestShareUrl = url;
       shareUrlInput.value = url;
@@ -1285,14 +1362,18 @@
     tplPlayer.stop();
     recipientSplash.hidden = true;
     viewerBar.hidden = false;
-    btnViewerSound.hidden = true;
+    btnViewerSound.hidden = false;
 
     state.currentFrame = decoded.frame;
     state.settings.colorMode = decoded.options.colorMode || "mono";
+    state.settings.charset = decoded.options.charset || "classic";
     state.settings.glow = Boolean(decoded.options.glow);
-    state.settings.reveal = decoded.options.reveal || "scan";
+    state.settings.shimmer = decoded.options.shimmer !== false;
+    state.settings.scanlines = decoded.options.scanlines !== false;
+    state.settings.reveal = decoded.options.reveal || "vortex";
     state.settings.note = decoded.options.note || "";
     state.settings.from = decoded.options.from || "";
+    state.lastFaceBox = decoded.options.faceBox || null;
 
     applyPaletteFrameBg();
     FX?.setTheme(state.settings.colorMode);
