@@ -56,6 +56,162 @@ textarea {
   display: none !important;
 }
 
+/* ---------- Plain Minimal Opening Screen ---------- */
+
+.intro-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #000000;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  user-select: none;
+  overflow: hidden;
+  transition:
+    opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 1.05s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0.9s ease;
+}
+
+.intro-screen.is-leaving {
+  opacity: 0;
+  transform: scale(1.06);
+  filter: blur(12px);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.intro-glow {
+  position: absolute;
+  width: min(72vw, 680px);
+  height: min(72vw, 680px);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 76, 146, 0.16) 0%,
+    rgba(160, 32, 92, 0.08) 38%,
+    rgba(0, 0, 0, 0) 70%
+  );
+  animation: introBreathe 5.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes introBreathe {
+  0%, 100% { transform: scale(0.92); opacity: 0.65; }
+  50% { transform: scale(1.1); opacity: 1; }
+}
+
+.intro-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+  padding: 24px;
+  animation: introFadeUp 1.1s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes introFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.intro-mark {
+  font-family: var(--mono);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  padding-left: 0.28em;
+  color: rgba(255, 255, 255, 0.72);
+  text-shadow: 0 0 24px rgba(255, 110, 170, 0.55);
+}
+
+.intro-title {
+  margin: 0;
+  font-family: var(--script);
+  font-style: italic;
+  font-weight: 600;
+  font-size: clamp(44px, 7.5vw, 76px);
+  letter-spacing: 0.01em;
+  line-height: 1;
+  color: #fff6fa;
+  text-shadow: 0 0 42px rgba(255, 92, 168, 0.32);
+}
+
+.intro-hint {
+  margin: 6px 0 0;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: 0.22em;
+  text-transform: lowercase;
+  color: rgba(255, 255, 255, 0.42);
+  animation: hintPulse 2.8s ease-in-out infinite;
+}
+
+@keyframes hintPulse {
+  0%, 100% { opacity: 0.36; }
+  50% { opacity: 0.85; }
+}
+
+/* Smooth reveal of studio UI after opening screen is dismissed */
+body.is-intro .topbar,
+body.is-intro .workspace {
+  opacity: 0;
+  transform: scale(0.985);
+}
+
+body.is-entered .topbar {
+  animation: studioBarIn 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+body.is-entered .stage-wrap {
+  animation: studioStageIn 0.9s 0.06s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+body.is-entered .sidebar {
+  animation: studioSideIn 0.85s 0.12s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes studioBarIn {
+  from { opacity: 0; transform: translateY(-12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes studioStageIn {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes studioSideIn {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* Exact 16:9 embedded Knight 2027 canvas frame */
+.knight-frame {
+  width: min(100%, calc((100vh - 186px) * 1.7778));
+  aspect-ratio: 16 / 9;
+  border: none;
+  border-radius: 8px;
+  background: #000;
+  display: block;
+}
+
+body.mode-viewer .knight-frame {
+  width: min(96vw, calc((100vh - 140px) * 1.7778));
+}
+
 /* ---------- Topbar ---------- */
 
 .topbar {

@@ -13,7 +13,9 @@
   const $ = (id) => document.getElementById(id);
 
   // Elements
+  const introScreen = $("introScreen");
   const canvas = $("asciiCanvas");
+  const knightFrame = $("knightFrame");
   const canvasFrame = $("canvasFrame");
   const dropZone = $("dropZone");
   const fileInput = $("fileInput");
@@ -146,6 +148,61 @@
     },
   };
 
+  // ---------- Intro Curtain & Exact Knight 2027 Iframe ----------
+
+  let knightReloadTimer = null;
+
+  function dismissIntro() {
+    if (!introScreen || introScreen.classList.contains("is-leaving")) return;
+    introScreen.classList.add("is-leaving");
+    document.body.classList.remove("is-intro");
+    document.body.classList.add("is-entered");
+    setTimeout(() => {
+      introScreen.hidden = true;
+    }, 950);
+  }
+
+  function skipIntroImmediately() {
+    if (!introScreen) return;
+    introScreen.hidden = true;
+    document.body.classList.remove("is-intro");
+    document.body.classList.add("is-entered");
+  }
+
+  function buildKnightUrl() {
+    const params = new URLSearchParams();
+    if (state.tpl.name) params.set("name", state.tpl.name);
+    if (state.tpl.line1) params.set("l1", state.tpl.line1);
+    if (state.tpl.line2) params.set("l2", state.tpl.line2);
+    const qs = params.toString();
+    return qs ? `knight.html?${qs}` : "knight.html";
+  }
+
+  function syncKnightStage(forceReload = false) {
+    const useKnight = state.activeApp === "templates" && state.tpl.id === "knight";
+    if (useKnight) {
+      tplPlayer.stop();
+      canvas.hidden = true;
+      knightFrame.hidden = false;
+      const targetUrl = buildKnightUrl();
+      if (forceReload || knightFrame.dataset.src !== targetUrl) {
+        knightFrame.dataset.src = targetUrl;
+        knightFrame.src = targetUrl;
+      }
+    } else {
+      knightFrame.hidden = true;
+      knightFrame.src = "about:blank";
+      knightFrame.dataset.src = "";
+      canvas.hidden = false;
+    }
+  }
+
+  function scheduleKnightReload() {
+    if (state.activeApp !== "templates" || state.tpl.id !== "knight") return;
+    if (knightReloadTimer) clearTimeout(knightReloadTimer);
+    knightReloadTimer = setTimeout(() => syncKnightStage(false), 420);
+  }
+
   // ---------- Toast ----------
 
   function showToast(message, type = "") {
@@ -202,12 +259,19 @@
       sourceVideo.pause();
       btnVideoToggle.hidden = true;
       canvasFrame.style.background = "#020205";
-      tplPlayer.setConfig(state.tpl, true);
-      tplPlayer.start();
       const meta = getTemplateMeta(state.tpl.id);
-      gridStats.textContent = meta.id === "knight" ? "Knight 2027 · Live" : `${meta.shortTitle} · Drag 3D`;
+      if (meta.id === "knight") {
+        syncKnightStage(false);
+        gridStats.textContent = "Knight 2027 · HD (slovami.uz)";
+      } else {
+        syncKnightStage(false);
+        tplPlayer.setConfig(state.tpl, true);
+        tplPlayer.start();
+        gridStats.textContent = `${meta.shortTitle} · Drag 3D`;
+      }
     } else {
       tplPlayer.stop();
+      syncKnightStage(false);
       if (!state.sourceEl) {
         loadDemoEye();
       } else {
@@ -280,9 +344,15 @@
     }
     syncTemplateFields();
     if (state.activeApp === "templates") {
-      tplPlayer.setConfig(state.tpl, true);
-      gridStats.textContent =
-        meta.id === "knight" ? "Knight 2027 · Live" : `${meta.shortTitle} · Drag 3D`;
+      if (meta.id === "knight") {
+        syncKnightStage(true);
+        gridStats.textContent = "Knight 2027 · HD (slovami.uz)";
+      } else {
+        syncKnightStage(false);
+        tplPlayer.setConfig(state.tpl, true);
+        tplPlayer.start();
+        gridStats.textContent = `${meta.shortTitle} · Drag 3D`;
+      }
     }
   }
 
@@ -722,6 +792,7 @@
     tplPlayer.setConfig(state.tpl, true);
 
     // Show romantic splash screen first (just like slovami.uz!)
+    syncKnightStage(false);
     splashName.textContent = state.tpl.name || "For You";
     recipientSplash.hidden = false;
   }
@@ -769,6 +840,17 @@
   // ---------- Bind Events ----------
 
   function bindEvents() {
+    // Plain minimal opening screen (click or Enter/Space)
+    if (introScreen) {
+      introScreen.addEventListener("click", dismissIntro);
+      introScreen.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          dismissIntro();
+        }
+      });
+    }
+
     tabAscii.addEventListener("click", () => switchApp("ascii"));
     tabTemplates.addEventListener("click", () => switchApp("templates"));
 
@@ -777,8 +859,13 @@
 
     btnSplashOpen.addEventListener("click", () => {
       recipientSplash.hidden = true;
-      tplPlayer.start();
-      tplPlayer.replay();
+      if (state.tpl.id === "knight") {
+        syncKnightStage(true);
+      } else {
+        syncKnightStage(false);
+        tplPlayer.start();
+        tplPlayer.replay();
+      }
       if (!chime.enabled) syncSoundUI(chime.toggle());
     });
 
@@ -797,7 +884,11 @@
       state.tpl.line1 = tplLine1.value;
       state.tpl.line2 = tplLine2.value;
       state.tpl.line3 = tplLine3.value;
-      tplPlayer.setConfig(state.tpl, false);
+      if (state.tpl.id === "knight") {
+        scheduleKnightReload();
+      } else {
+        tplPlayer.setConfig(state.tpl, false);
+      }
     };
     [tplName, tplSince, tplWords, tplLetter, tplLine1, tplLine2, tplLine3].forEach((el) =>
       el.addEventListener("input", onTplInput)
@@ -900,8 +991,10 @@
 
     // Stage replay
     $("btnReplayReveal").addEventListener("click", () => {
-      if (state.activeApp === "templates") tplPlayer.replay();
-      else if (state.currentFrame) playReveal(state.currentFrame);
+      if (state.activeApp === "templates") {
+        if (state.tpl.id === "knight") syncKnightStage(true);
+        else tplPlayer.replay();
+      } else if (state.currentFrame) playReveal(state.currentFrame);
     });
     btnVideoToggle.addEventListener("click", () => {
       if (sourceVideo.paused) {
@@ -964,8 +1057,10 @@
 
     // Viewer mode controls
     $("btnViewerReplay").addEventListener("click", () => {
-      if (state.activeApp === "templates") tplPlayer.replay();
-      else if (state.currentFrame) playReveal(state.currentFrame);
+      if (state.activeApp === "templates") {
+        if (state.tpl.id === "knight") syncKnightStage(true);
+        else tplPlayer.replay();
+      } else if (state.currentFrame) playReveal(state.currentFrame);
     });
     $("btnViewerCopy").addEventListener("click", copyImageToClipboard);
     $("btnViewerDownload").addEventListener("click", () => downloadPng());
@@ -996,6 +1091,7 @@
       try {
         const cfg = await Codec.decodeTemplate(hash.slice(3));
         if (cfg) {
+          skipIntroImmediately();
           enterTemplateViewer(cfg);
           return;
         }
@@ -1008,6 +1104,7 @@
       try {
         const decoded = await Codec.decodePayload(hash.slice(3));
         if (decoded) {
+          skipIntroImmediately();
           enterAsciiViewer(decoded);
           return;
         }

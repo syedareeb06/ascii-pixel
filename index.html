@@ -10,7 +10,17 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
-<body class="mode-studio app-ascii">
+<body class="mode-studio app-ascii is-intro">
+  <!-- Plain Minimal Opening Page (Click anywhere to enter the full studio) -->
+  <div class="intro-screen" id="introScreen" role="button" tabindex="0" aria-label="Click to enter ASCII Studio">
+    <div class="intro-glow" aria-hidden="true"></div>
+    <div class="intro-content">
+      <div class="intro-mark" aria-hidden="true">.:@</div>
+      <h1 class="intro-title">ASCII Studio</h1>
+      <p class="intro-hint">click anywhere to open</p>
+    </div>
+  </div>
+
   <!-- Top Bar (Studio Mode) -->
   <header class="topbar" id="studioTopbar">
     <div class="brand">
@@ -54,6 +64,7 @@
       <div class="stage-inner" id="stageInner">
         <div class="canvas-frame" id="canvasFrame">
           <canvas id="asciiCanvas" aria-label="Rendered ASCII or word artwork"></canvas>
+          <iframe id="knightFrame" class="knight-frame" title="Knight 2027 — made by slovami.uz" allow="autoplay; fullscreen" hidden></iframe>
           <div class="viewer-message-overlay" id="viewerMessageOverlay" hidden>
             <p class="viewer-note" id="viewerNoteText"></p>
             <span class="viewer-from" id="viewerFromText"></span>

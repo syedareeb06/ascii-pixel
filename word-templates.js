@@ -1490,6 +1490,33 @@
       } else {
         this.renderBouquet(ctx, w, h, elapsed, meta);
       }
+
+      // Cinema-grade offscreen screen bloom pass (adds soft luminous glow like the reels)
+      if (!this.glowCanvas) {
+        this.glowCanvas = document.createElement("canvas");
+        this.glowCanvas.width = Math.round(w / 4);
+        this.glowCanvas.height = Math.round(h / 4);
+        this.glowCtx = this.glowCanvas.getContext("2d");
+      }
+      const gctx = this.glowCtx;
+      const gw = this.glowCanvas.width;
+      const gh = this.glowCanvas.height;
+      gctx.save();
+      gctx.globalCompositeOperation = "copy";
+      if ("filter" in gctx) {
+        gctx.filter = "blur(8px) brightness(1.5) saturate(1.45)";
+        gctx.drawImage(this.canvas, 0, 0, gw, gh);
+        gctx.filter = "none";
+      } else {
+        gctx.drawImage(this.canvas, 0, 0, gw, gh);
+      }
+      gctx.restore();
+
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha = 0.42;
+      ctx.drawImage(this.glowCanvas, 0, 0, w, h);
+      ctx.restore();
     }
   }
 
