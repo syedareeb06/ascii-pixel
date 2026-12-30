@@ -114,6 +114,12 @@
 
         <!-- Subtle Stage Toolbar (Floating) -->
         <div class="stage-dock" id="stageDock">
+          <button type="button" class="dock-btn" id="btnTplPrev" hidden title="Previous template (←)">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <button type="button" class="dock-btn" id="btnTplNext" hidden title="Next template (→)">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
           <button type="button" class="dock-btn" id="btnReplayReveal" title="Replay reveal animation">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
             <span>Replay</span>
@@ -126,7 +132,7 @@
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <span>Lens</span>
           </button>
-          <button type="button" class="dock-btn" id="btnRecordDock" title="Record & share transition video">
+          <button type="button" class="dock-btn" id="btnRecordDock" title="Record & download transition video">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>
             <span id="dockRecordLabel">Video</span>
           </button>
@@ -137,6 +143,22 @@
           <button type="button" class="dock-btn" id="btnCopyTextDock" title="Copy ASCII text">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
             <span>Copy Text</span>
+          </button>
+          <button type="button" class="dock-btn" id="btnTplOpenFull" hidden title="Open full-screen scene in a new tab">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            <span>Open Full</span>
+          </button>
+          <button type="button" class="dock-btn" id="btnTplSaveCardDock" hidden title="Download offline HTML greeting card">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Save Card</span>
+          </button>
+          <button type="button" class="dock-btn" id="btnTplCopyLinkDock" hidden title="Copy tiny gift share link">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <span>Copy Link</span>
+          </button>
+          <button type="button" class="dock-btn" id="btnTplPromptDock" hidden title="Copy customization prompt">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            <span>Prompt</span>
           </button>
           <span class="dock-divider"></span>
           <span class="dock-meta" id="gridStats">120 × 35 chars</span>
@@ -627,6 +649,6 @@
   <script src="word-templates.js?v=20261230f"></script>
   <script src="studio-sounds.js?v=20261230f"></script>
   <script src="studio-fx.js?v=20261230f"></script>
-  <script src="app.js?v=20261230g"></script>
+  <script src="app.js?v=20261230h"></script>
 </body>
 </html>

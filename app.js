@@ -29,8 +29,15 @@
   const videoToggleIcon = $("videoToggleIcon");
   const videoToggleLabel = $("videoToggleLabel");
   const btnCopyTextDock = $("btnCopyTextDock");
+  const btnCopyImageDock = $("btnCopyImageDock");
   const btnCopyText = $("btnCopyText");
   const btnLensToggle = $("btnLensToggle");
+  const btnTplPrev = $("btnTplPrev");
+  const btnTplNext = $("btnTplNext");
+  const btnTplOpenFull = $("btnTplOpenFull");
+  const btnTplSaveCardDock = $("btnTplSaveCardDock");
+  const btnTplCopyLinkDock = $("btnTplCopyLinkDock");
+  const btnTplPromptDock = $("btnTplPromptDock");
   const btnToggleSidebar = $("btnToggleSidebar");
   const btnCloseSidebar = $("btnCloseSidebar");
   const sidebarBackdrop = $("sidebarBackdrop");
@@ -293,7 +300,9 @@
         knightFrame.dataset.src = targetUrl;
         knightFrame.src = targetUrl;
       }
-      gridStats.textContent = info.label;
+      const idx = Math.max(0, WT.TEMPLATE_META.findIndex((m) => m.id === state.tpl.id));
+      const meta = getTemplateMeta(state.tpl.id);
+      gridStats.textContent = `${idx + 1} / ${WT.TEMPLATE_META.length} · ${meta.shortTitle}`;
     } else {
       knightFrame.hidden = true;
       knightFrame.src = "about:blank";
@@ -359,6 +368,13 @@
     asciiControls.hidden = isTpl;
     templateControls.hidden = !isTpl;
     btnCopyTextDock.hidden = isTpl;
+    if (btnCopyImageDock) btnCopyImageDock.hidden = isTpl;
+    if (btnTplPrev) btnTplPrev.hidden = !isTpl;
+    if (btnTplNext) btnTplNext.hidden = !isTpl;
+    if (btnTplOpenFull) btnTplOpenFull.hidden = !isTpl;
+    if (btnTplSaveCardDock) btnTplSaveCardDock.hidden = !isTpl;
+    if (btnTplCopyLinkDock) btnTplCopyLinkDock.hidden = !isTpl;
+    if (btnTplPromptDock) btnTplPromptDock.hidden = !isTpl;
     if (btnLensToggle) {
       btnLensToggle.hidden = isTpl;
       if (isTpl) {
@@ -366,7 +382,8 @@
         btnLensToggle.classList.remove("is-active");
       }
     }
-    if (btnRecordDock) btnRecordDock.hidden = isTpl;
+    // Keep Video recording enabled in BOTH modes (records live template canvas too!)
+    if (btnRecordDock) btnRecordDock.hidden = false;
     btnCopyText.querySelector("span").textContent = isTpl ? "Copy Prompt" : "Copy Text";
 
     if (isTpl) {
@@ -1015,21 +1032,51 @@
     }
   }
 
-  function recordAsciiVideo() {
-    if (state.activeApp === "templates") {
-      showToast("Switch to Photo / Video ASCII to download a transition video!");
-      return;
+  function getActiveTemplateCanvas() {
+    if (state.activeApp === "templates" && isEmbeddedTemplate(state.tpl.id)) {
+      try {
+        const doc = knightFrame.contentDocument || knightFrame.contentWindow?.document;
+        if (!doc) return null;
+        // Pick the largest visible canvas inside the same-origin template iframe
+        const canvases = Array.from(doc.querySelectorAll("canvas"));
+        let best = null;
+        let bestArea = 0;
+        for (const c of canvases) {
+          const area = (c.width || c.clientWidth || 0) * (c.height || c.clientHeight || 0);
+          if (area > bestArea) { best = c; bestArea = area; }
+        }
+        return best;
+      } catch (_err) {
+        return null;
+      }
     }
+    return canvas;
+  }
+
+  function stepTemplate(delta) {
+    const list = WT.TEMPLATE_META;
+    const idx = Math.max(0, list.findIndex((m) => m.id === state.tpl.id));
+    const nextIdx = (idx + delta + list.length) % list.length;
+    selectTemplate(list[nextIdx].id, true);
+  }
+
+  function recordAsciiVideo() {
     // Clicking again while recording stops & downloads early cleanly
     if (state.isRecording) {
       stopActiveRecording();
       return;
     }
-    if (typeof MediaRecorder === "undefined" || !canvas.captureStream) {
+    const isTpl = state.activeApp === "templates";
+    const captureTarget = isTpl ? getActiveTemplateCanvas() : canvas;
+    if (!captureTarget) {
+      showToast("Template canvas is still loading — try again in a second!", "error");
+      return;
+    }
+    if (typeof MediaRecorder === "undefined" || !captureTarget.captureStream) {
       showToast("Video recording is not supported in this browser.", "error");
       return;
     }
-    if (!state.currentFrame) {
+    if (!isTpl && !state.currentFrame) {
       showToast("Upload or paste a photo first!", "error");
       return;
     }
@@ -1058,12 +1105,20 @@
 
     const durVal = selVideoDuration?.value || "auto";
     const sec = durVal === "auto"
-      ? getTransitionDurationSec(state.settings.reveal)
+      ? (isTpl ? 6.0 : getTransitionDurationSec(state.settings.reveal))
       : Math.max(3, Math.min(20, Number(durVal) || 6));
     const displaySec = Math.ceil(sec);
 
-    // Restart the transition FIRST and wait 1 frame so frame 0 is clean (no stale frame!)
-    playReveal(state.currentFrame);
+    // Restart animation cleanly from frame 0
+    if (isTpl) {
+      if (isEmbeddedTemplate(state.tpl.id)) {
+        // Record live from the already-loaded iframe canvas (or gently replay for built-in player)
+      } else {
+        tplPlayer.replay();
+      }
+    } else {
+      playReveal(state.currentFrame);
+    }
 
     state.isRecording = true;
     setRecordingUi(true, `Rec ${displaySec}s…`);
@@ -1073,7 +1128,7 @@
       if (!state.isRecording) return;
       let stream;
       try {
-        stream = canvas.captureStream(30);
+        stream = captureTarget.captureStream(30);
       } catch (_err) {
         state.isRecording = false;
         setRecordingUi(false);
@@ -1111,7 +1166,7 @@
         const blob = new Blob(chunks, { type: picked.mime || chunks[0]?.type || "video/webm" });
         if (state.recordedUrl) URL.revokeObjectURL(state.recordedUrl);
         const url = URL.createObjectURL(blob);
-        const modeName = state.settings.reveal || "ascii";
+        const modeName = isTpl ? state.tpl.id : (state.settings.reveal || "ascii");
         state.recordedBlob = blob;
         state.recordedUrl = url;
         state.recordedFilename = `ascii-${modeName}-${Date.now()}.${picked.ext}`;
@@ -2169,7 +2224,19 @@
 
     // Export buttons
     $("btnCopyImage").addEventListener("click", copyImageToClipboard);
-    $("btnCopyImageDock").addEventListener("click", copyImageToClipboard);
+    btnCopyImageDock.addEventListener("click", copyImageToClipboard);
+    btnTplPrev?.addEventListener("click", () => stepTemplate(-1));
+    btnTplNext?.addEventListener("click", () => stepTemplate(1));
+    btnTplOpenFull?.addEventListener("click", () => {
+      const url = buildTemplateFrameUrl(state.tpl.id);
+      if (url) window.open(url, "_blank", "noopener");
+    });
+    btnTplSaveCardDock?.addEventListener("click", downloadHtmlCard);
+    btnTplCopyLinkDock?.addEventListener("click", async () => {
+      await generateShareLink();
+      if (state.latestShareUrl) copyPlainText(state.latestShareUrl, "Gift share link copied!", true);
+    });
+    btnTplPromptDock?.addEventListener("click", handleCopyTextOrPrompt);
     btnCopyText.addEventListener("click", handleCopyTextOrPrompt);
     btnCopyTextDock.addEventListener("click", handleCopyTextOrPrompt);
     $("btnDownloadPng").addEventListener("click", () => downloadPng());
@@ -2231,6 +2298,14 @@
       if (e.key === "Escape" && videoModal && !videoModal.hidden) closeVideoModal();
       else if (e.key === "Escape" && !shareModal.hidden) closeShareModal();
       else if (
+        (e.key === "ArrowLeft" || e.key === "ArrowRight") &&
+        state.activeApp === "templates" &&
+        document.activeElement.tagName !== "INPUT" &&
+        document.activeElement.tagName !== "TEXTAREA" &&
+        shareModal.hidden
+      ) {
+        stepTemplate(e.key === "ArrowRight" ? 1 : -1);
+      } else if (
         (e.key === "l" || e.key === "L") &&
         state.activeApp === "ascii" &&
         document.activeElement.tagName !== "INPUT" &&
