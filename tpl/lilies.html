@@ -1,0 +1,4809 @@
+<!doctype html>
+<!-- made by slovami.uz · instagram.com/slovami.uz -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, viewport-fit=cover">
+<title>lilies for you · slovami.uz</title>
+<style>
+body { margin: 0; height: 100dvh; background: #000; color: #fff; overflow: hidden }
+canvas { width: 100vw; height: 100dvh; display: block }
+</style>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// ===== CHANGE THIS =====
+const _q = new URLSearchParams(location.search);
+const NAME = _q.get("name") || "Emily";
+const _customWords = (_q.get("words") || "").split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
+const WORDS = _customWords.length ? _customWords : [
+  "I love you",
+  "я тебя люблю",
+  "je t’aime",
+  "te amo",
+  "ich liebe dich",
+  "ti amo",
+  "seni sevaman",
+  "you are my home",
+];
+// ===== everything below can stay as it is =====
+window.LETTER = ["you", "are", "my", "home", NAME];
+const LOVE = [
+  "Я тебя люблю",
+  "I love you",
+  "Seni sevaman",
+  "Мен сени сүйөм",
+  "Мен сені жақсы көремін",
+  "Seni seviyorum",
+  "Səni sevirəm",
+  "Men seni söýärin",
+  "Мин сине яратам",
+  "Дӯстат медорам",
+  "Je t’aime",
+  "Te quiero",
+  "Te amo",
+  "Ti amo",
+  "Eu te amo",
+  "T’estimo",
+  "Te iubesc",
+  "Ich liebe dich",
+  "Ik hou van jou",
+  "Ek is lief vir jou",
+  "Jag älskar dig",
+  "Jeg elsker deg",
+  "Jeg elsker dig",
+  "Ég elska þig",
+  "Minä rakastan sinua",
+  "Ma armastan sind",
+  "Es tevi mīlu",
+  "Aš tave myliu",
+  "Kocham cię",
+  "Miluji tě",
+  "Milujem ťa",
+  "Szeretlek",
+  "Volim te",
+  "Волим те",
+  "Ljubim te",
+  "Обичам те",
+  "Те сакам",
+  "Я кохаю тебе",
+  "Я цябе кахаю",
+  "Σ’ αγαπώ",
+  "Të dua",
+  "Maite zaitut",
+  "Quérote",
+  "Dwi’n dy garu di",
+  "Tá grá agam duit",
+  "Tha gaol agam ort",
+  "Da garout a ran",
+  "Inħobbok",
+  "Ech hunn dech gär",
+  "Mi amas vin",
+  "Te amo ",
+  "მიყვარხარ",
+  "Ես սիրում եմ քեզ",
+  "أحبكِ",
+  "دوستت دارم",
+  "میں تم سے پیار کرتا ہوں",
+  "אני אוהב אותך",
+  "मैं तुमसे प्यार करता हूँ",
+  "म तिमीलाई माया गर्छु",
+  "আমি তোমাকে ভালোবাসি",
+  "ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ",
+  "હું તને પ્રેમ કરું છું",
+  "நான் உன்னை காதலிக்கிறேன்",
+  "నేను నిన్ను ప్రేమిస్తున్నాను",
+  "ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ",
+  "ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു",
+  "මම ඔයාට ආදරෙයි",
+  "ผมรักคุณ",
+  "ຂ້ອຍຮັກເຈົ້າ",
+  "ខ្ញុំស្រលាញ់អ្នក",
+  "我爱你",
+  "我愛你",
+  "愛してる",
+  "사랑해",
+  "Би чамд хайртай",
+  "Anh yêu em",
+  "Aku cinta kamu",
+  "Saya cintakan awak",
+  "Mahal kita",
+  "Aku tresna kowe",
+  "Gihigugma ko ikaw",
+  "Nakupenda",
+  "Ndiyakuthanda",
+  "Ngiyakuthanda",
+  "Ndinokuda",
+  "Ndagukunda",
+  "Nkwagala",
+  "Ndimakukonda",
+  "Nalingi yo",
+  "Mo nifẹ rẹ",
+  "Ina son ki",
+  "A hụrụ m gị n’anya",
+  "Waan ku jeclahay",
+  "Tiako ianao",
+  "Aloha wau iā ‘oe",
+  "Ou te alofa ia te oe",
+  "Mwen renmen ou",
+  "Ez ji te hez dikim",
+]
+  .map((t) => t.trim())
+  .filter((t, i, a) => a.indexOf(t) == i);
+const NYW = [
+  "С Новым годом",
+  "счастья",
+  "пусть всё сбудется",
+  "здоровья",
+  "любви",
+  "с праздником",
+  "мечтай",
+  "новых побед",
+  "обнимаю",
+  "тепла в доме",
+  "Yangi yil bilan",
+  "смеха и радости",
+];
+const $ = (i) => document.getElementById(i),
+  cv = $("c"),
+  gl = cv.getContext("webgl2", {
+    antialias: true,
+    alpha: false,
+    powerPreference: "high-performance",
+  });
+let seed = 11;
+const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+  rr = (a, b) => a + (b - a) * R();
+const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s],
+  mix = (a, b, t) => a + (b - a) * t,
+  mv = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
+const cross = (a, b) => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ],
+  norm = (a) => {
+    const l = Math.hypot(...a) || 1;
+    return a.map((x) => x / l);
+  };
+const ease = (a, b, x) => {
+    x = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return x * x * (3 - 2 * x);
+  },
+  grad = (s, t) => {
+    t = Math.min(0.9999, Math.max(0, t)) * (s.length - 1);
+    const i = t | 0;
+    return mv(s[i], s[i + 1], t - i);
+  };
+let DN = 1;
+const DNS = { sakura: 0.68, orchid: 0.62, poppy: 0.66, peony: 0.84, lily: 0.84 };
+const W = 14000,
+  AW = 2048,
+  RH = 64,
+  CW = 512;
+let ph = [],
+  SETS = {},
+  few = [];
+const pick = (max = 99) => {
+  for (let k = 0; k < 9; k++) {
+    const f = ph[(R() * ph.length) | 0];
+    if (f.as < max) return f;
+  }
+  const q = few.filter((f) => f.as < max);
+  return q.length
+    ? q[(R() * q.length) | 0]
+    : [...few, ...ph].reduce((a, b) => (a.as < b.as ? a : b));
+};
+/* слова вдоль кривой */
+const strand = (out, c, side, h, col, M, o = {}) => {
+  const n = o.n || 36,
+    P = [];
+  let L = [0];
+  for (let i = 0; i <= n; i++) {
+    P.push(c(i / n));
+    if (i) L.push(L[i - 1] + Math.hypot(...add(P[i], P[i - 1], -1)));
+  }
+  const tot = L[n];
+  let s = tot * (o.off ?? R() * 0.06);
+  const at = (d) => {
+    let i = 1;
+    while (i < n && L[i] < d) i++;
+    const f = (d - L[i - 1]) / (L[i] - L[i - 1] || 1);
+    return [(i - 1 + f) / n, mv(P[i - 1], P[i], f)];
+  };
+  while (s < tot) {
+    let f = pick(o.max || 99),
+      w = h * f.as;
+    if (s + w > tot) {
+      f = pick(6);
+      w = h * f.as;
+      if (s + w > tot * 1.02) {
+        break;
+      }
+    }
+    const [u, p] = at(s + w / 2),
+      a = at(Math.max(0, s + w * 0.1))[1],
+      b = at(Math.min(tot, s + w * 0.9))[1],
+      T = norm(add(b, a, -1)),
+      N = norm(cross(T, side(u)));
+    out.push({
+      p: M ? M.p(p) : p,
+      T: M ? M.v(T) : T,
+      N: M ? M.v(N) : N,
+      c: col(u),
+      h: h * (M ? M.s : 1),
+      f,
+    });
+    s += w + h * 0.35;
+  }
+};
+const surf = (out, S, axis, rows, h, col, M, o = {}) => {
+  const e = 0.015;
+  if (DN != 1 && rows.length > 1) {
+    h *= DN;
+    const m = Math.max(2, Math.round((rows.length - 1) / DN) + 1),
+      r0 = rows;
+    rows = rng(0, r0.length - 1, m).map((t) => {
+      const i = Math.min(r0.length - 2, t | 0);
+      return mix(r0[i], r0[i + 1], t - i);
+    });
+  }
+  for (const r of rows) {
+    const c = axis == "u" ? (u) => S(u, r) : (v) => S(r, v * 2 - 1);
+    strand(
+      out,
+      c,
+      (x) =>
+        axis == "u"
+          ? norm(add(S(x, Math.min(1, r + e)), S(x, Math.max(-1, r - e)), -1))
+          : norm(add(S(Math.min(1, r + e), x * 2 - 1), S(Math.max(0, r - e), x * 2 - 1), -1)).map(
+              (z) => -z,
+            ),
+      h,
+      (x) => (axis == "u" ? col(x, r) : col(r, x * 2 - 1)),
+      M,
+      o,
+    );
+  }
+};
+/* преобразование: ось цветка ax, масштаб, место */
+const place = (ax, s = 1, o = [0, 0, 0], spin = 0) => {
+  const y = norm(ax),
+    x = norm(cross(y, Math.abs(y[2]) > 0.95 ? [0, 1, 0] : [0, 0, 1])),
+    z = cross(x, y),
+    c = Math.cos(spin),
+    n = Math.sin(spin);
+  const v = (p) => {
+    const a = p[0] * c - p[2] * n,
+      b = p[0] * n + p[2] * c;
+    return [0, 1, 2].map((i) => x[i] * a + y[i] * p[1] + z[i] * b);
+  };
+  return { s, v, p: (p) => add(o, v(p), s) };
+};
+const arc = (phi, r0, y0, L, a, k, u) => {
+  const g = a + k * u,
+    r = r0 + (L * (Math.cos(a) - Math.cos(g))) / k,
+    y = y0 + (L * (Math.sin(g) - Math.sin(a))) / k;
+  return [r, y, g];
+};
+const rng = (a, b, n) => [...Array(n)].map((_, i) => a + (b - a) * (n > 1 ? i / (n - 1) : 0));
+const SG = [0.6, 0.68, 0.56];
+const FL = {
+  rose(
+    M,
+    b = 1,
+    pal = [
+      [0.1, 0, 0.02],
+      [0.42, 0, 0.08],
+      [0.95, 0.07, 0.2],
+      [1, 0.7, 0.72],
+    ],
+    q = 1,
+  ) {
+    const o = [],
+      N = 26;
+    for (let i = 0; i < N; i++) {
+      const l = i / (N - 1),
+        phi = i * 2.4 + 0.3,
+        sp = mix(1.7, 0.6, Math.pow(l, 0.6)),
+        Rt = mix(0.08, 1.16, Math.pow(l, 1.05)) * mix(0.36 + 0.1 * (1 - l), 1, b),
+        Rb = 0.04 + 0.12 * l,
+        H = mix(0.86, 0.5, Math.pow(l, 1.5)),
+        HH = mix(1.0 - 0.1 * l, H, b),
+        cu = l * 1.15 * b;
+      const S = (u, v) => {
+        const e = u * (1 - (0.1 + 0.16 * l) * v * v * v * v - 0.05 * v * v),
+          r = (Rb + (Rt - Rb) * Math.pow(e, mix(0.55, 0.85, l))) * (1 + v * 0.1 * (1 - l * 0.7)),
+          y =
+            HH * Math.sin(Math.min(1, e * 1.22) * 1.5708) -
+            cu * Math.pow(Math.max(0, e - 0.8), 2) * 4.2 -
+            0.22 * l,
+          t = phi + v * sp;
+        return [r * Math.cos(t), y, r * Math.sin(t)];
+      };
+      const n = Math.max(3, Math.round(mix(4, 12, l) * q));
+      surf(
+        o,
+        S,
+        "v",
+        rng(mix(0.62, 0.34, l), 1, n),
+        mix(0.034, 0.046, l),
+        (u, v) => grad(pal, Math.pow(u, 3.4) * (1 - 0.1 * v * v) * (u > 0.985 ? 1 : 0.86) + 0.06),
+        M,
+        { n: 28 },
+      );
+    }
+    return o;
+  },
+  tulip(
+    M,
+    b = 1,
+    pal = [
+      [0.75, 0.5, 0.12],
+      [0.95, 0.3, 0.14],
+      [1, 0.42, 0.3],
+      [1, 0.86, 0.7],
+    ],
+  ) {
+    const o = [];
+    for (let i = 0; i < 6; i++) {
+      const inn = i % 2,
+        phi = i * 1.0472 + 0.4,
+        sc = inn ? 0.86 : 1;
+      const S = (u, v) => {
+        const w = 0.74 * Math.pow(Math.sin(Math.PI * Math.min(1, u * 0.9 + 0.085)), 0.62),
+          r =
+            sc *
+            (0.1 + 0.66 * Math.pow(Math.sin(Math.PI * (0.06 + 0.6 * u)), 0.9) + 0.1 * u * u * b) *
+            (1 - 0.1 * v * v),
+          t = phi + v * w;
+        return [r * Math.cos(t), 1.75 * u * (1 - 0.07 * v * v) - 0.35, r * Math.sin(t)];
+      };
+      surf(
+        o,
+        S,
+        "u",
+        rng(-1, 1, inn ? 11 : 13),
+        0.052,
+        (u, v) => grad(pal, u * 0.72 + (Math.abs(v) > 0.9 ? 0.3 : 0) + (inn ? -0.12 : 0)),
+        M,
+      );
+    }
+    return o;
+  },
+  lily(M, b = 1) {
+    const o = [];
+    for (let i = 0; i < 6; i++) {
+      const phi = i * 1.0472,
+        inn = i % 2;
+      const S = (u, v) => {
+        const [r, y] = arc(phi, 0.05, inn ? 0.03 : 0, 1.62, 0.22, 1.75, u),
+          w =
+            (inn ? 0.34 : 0.27) *
+            Math.pow(Math.sin(Math.PI * Math.min(1, Math.pow(u, 0.75) * 0.95 + 0.04)), 0.85),
+          c = [r * Math.cos(phi), y, r * Math.sin(phi)];
+        return add(
+          add(c, [-Math.sin(phi), 0, Math.cos(phi)], v * w),
+          [0, 1, 0],
+          Math.abs(v) * w * 0.35,
+        );
+      };
+      surf(
+        o,
+        S,
+        "u",
+        rng(-1, 1, 11),
+        0.052,
+        (u, v) => {
+          const m = Math.exp(-v * v * 9) * (1 - u * 0.7);
+          return mv(
+            [1, 0.93, 0.95],
+            [0.9, 0.16, 0.42],
+            Math.min(1, m * 0.95 + (0.25 - u) * 0.8 * (u < 0.25 ? 1 : 0)),
+          );
+        },
+        M,
+      );
+    }
+    for (let i = 0; i < 6; i++) {
+      const phi = i * 1.0472 + 0.5,
+        c = (u) => {
+          const [r, y] = arc(phi, 0.02, 0, 1.05, 0.12, 0.55, u);
+          return [r * Math.cos(phi), y, r * Math.sin(phi)];
+        };
+      for (let k = 0; k < 2; k++)
+        strand(
+          o,
+          c,
+          (u) => [-Math.sin(phi), 0.3 * k, Math.cos(phi)],
+          0.036,
+          (u) => (u > 0.8 ? [1, 0.5, 0.12] : [0.8, 0.78, 0.55]),
+          M,
+        );
+      const e = c(1);
+      for (let k = 0; k < 5; k++)
+        strand(
+          o,
+          (u) =>
+            add(e, [
+              (u - 0.5) * 0.26 * -Math.sin(phi),
+              (k - 2) * 0.02,
+              (u - 0.5) * 0.26 * Math.cos(phi),
+            ]),
+          () => [0, 1, 0.2],
+          0.036,
+          () => [1, 0.52, 0.14],
+          M,
+          { off: 0, max: 7 },
+        );
+    }
+    return o;
+  },
+  mum(
+    M,
+    b = 1,
+    NP = 210,
+    pal = [
+      [0.45, 0.02, 0.22],
+      [0.92, 0.26, 0.54],
+      [1, 0.6, 0.76],
+      [1, 0.92, 0.95],
+    ],
+    hs = 1,
+  ) {
+    const o = [];
+    for (let i = 0; i < NP; i++) {
+      const l = Math.pow((i + 0.5) / NP, 0.62),
+        phi = i * 2.399963,
+        j = rr(-1, 1),
+        a = mix(0.1 + 0.75 * l, 0.14 + 1.82 * l + j * 0.16, b),
+        k = mix(-0.5 - 1.1 * l, -0.75 - 0.55 * l + j * 0.35, b),
+        L = mix(0.36, 1.24, Math.pow(l, 0.8)) * mix(0.62, 1, b) * (1 + j * 0.09);
+      const S = (u, v) => {
+        const [r, y, g] = arc(phi, 0.03 + 0.13 * l, -0.12 * l, L, a, k, u),
+          w =
+            mix(0.07, 0.165, l) *
+            (0.34 + 0.66 * Math.min(1, u / 0.62)) *
+            Math.sqrt(Math.max(0.02, 1 - Math.pow(u, 4.5))),
+          n = v * v * w * 0.6;
+        return [
+          (r - Math.cos(g) * n) * Math.cos(phi) - Math.sin(phi) * v * w,
+          y + Math.sin(g) * n,
+          (r - Math.cos(g) * n) * Math.sin(phi) + Math.cos(phi) * v * w,
+        ];
+      };
+      surf(
+        o,
+        S,
+        "u",
+        rng(-0.95, 0.95, l > 0.5 ? 5 : l > 0.25 ? 4 : 3),
+        (0.034 + 0.016 * l) * hs,
+        (u, v) => grad(pal, u * 1.0 - 0.1 + l * 0.12 + (Math.abs(v) > 0.9 ? 0.1 : 0)),
+        M,
+        { n: 16 },
+      );
+    }
+    return o;
+  },
+  sun(M, b = 1) {
+    const o = [];
+    for (let ring = 0; ring < 2; ring++)
+      for (let i = 0; i < 21; i++) {
+        const phi = ((i + ring * 0.5) * 6.2832) / 21,
+          j = rr(-1, 1);
+        const S = (u, v) => {
+          const [r, y] = arc(
+              phi,
+              0.44,
+              ring * -0.05,
+              0.98 + j * 0.06,
+              1.35 + ring * 0.12 + j * 0.08,
+              -0.3 + j * 0.2,
+              u,
+            ),
+            w = 0.155 * Math.pow(Math.sin(Math.PI * Math.min(1, u * 0.9 + 0.09)), 0.7);
+          return [
+            r * Math.cos(phi) - Math.sin(phi) * v * w,
+            y + v * v * 0.05,
+            r * Math.sin(phi) + Math.cos(phi) * v * w,
+          ];
+        };
+        surf(
+          o,
+          S,
+          "u",
+          rng(-1, 1, 6),
+          0.047,
+          (u, v) =>
+            grad(
+              [
+                [0.62, 0.2, 0.02],
+                [0.88, 0.42, 0.04],
+                [0.96, 0.58, 0.12],
+                [1, 0.7, 0.34],
+              ],
+              u * 0.8 + (Math.abs(v) > 0.9 ? 0.2 : 0) - ring * 0.15,
+            ),
+          M,
+          { n: 18 },
+        );
+      }
+    for (let r = 0.05; r < 0.52; r += 0.036)
+      strand(
+        o,
+        (t) => [
+          r * Math.cos(t * 6.2832 + r * 9),
+          0.1 - 0.28 * r * r + 0.03,
+          r * Math.sin(t * 6.2832 + r * 9),
+        ],
+        (t) => [-Math.cos(t * 6.2832 + r * 9), 0, -Math.sin(t * 6.2832 + r * 9)],
+        0.036,
+        () =>
+          grad(
+            [
+              [0.3, 0.11, 0.03],
+              [0.42, 0.18, 0.05],
+              [0.85, 0.46, 0.1],
+            ],
+            Math.pow(r / 0.5, 3),
+          ),
+        M,
+        { off: 0, n: 48, max: r < 0.15 ? 4 : 9 },
+      );
+    return o;
+  },
+};
+/* новые цветы: ромашка, пион, лотос, мак, гортензия, сакура, орхидея */
+const dome = (o, M, R0, y0, h0, pal, step = 0.036) => {
+  for (let r = 0.04; r < R0; r += step)
+    strand(
+      o,
+      (t) => [
+        r * Math.cos(t * 6.2832 + r * 9),
+        y0 + h0 * (1 - (r * r) / R0 / R0),
+        r * Math.sin(t * 6.2832 + r * 9),
+      ],
+      (t) => [-Math.cos(t * 6.2832 + r * 9), 0, -Math.sin(t * 6.2832 + r * 9)],
+      0.036,
+      () => grad(pal, Math.pow(r / R0, 1.6)),
+      M,
+      { off: 0, n: 40, max: r < 0.14 ? 4 : 8 },
+    );
+};
+/* лепесток: a наклон, k изгиб, w ширина, f(u) профиль, fr волна по краю, cup вогнутость */
+const petal = (o, M, phi, r0, y0, L, a, k, w, f, col, rows, h, fr = 0, cup = 0.35, n = 16) => {
+  const S = (u, v) => {
+    const [r, y, g] = arc(phi, r0, y0, L, a, k, u),
+      W2 = w * f(u),
+      q = v * v * W2 * cup,
+      z = fr * Math.sin(v * 7 + phi * 5) * u * u * u;
+    return [
+      (r - Math.cos(g) * (q + z)) * Math.cos(phi) - Math.sin(phi) * v * W2,
+      y + Math.sin(g) * (q + z),
+      (r - Math.cos(g) * (q + z)) * Math.sin(phi) + Math.cos(phi) * v * W2,
+    ];
+  };
+  surf(o, S, "u", rng(-0.96, 0.96, rows), h, col, M, { n });
+};
+const rim = (o, S, h, col, M, k = 0.97, u0 = 0.06) =>
+  strand(
+    o,
+    (t) =>
+      t < 0.5
+        ? S(u0 + (1 - u0) * Math.sin(t * Math.PI), -k * Math.min(1, (1 - t * 2) * 5))
+        : S(u0 + (1 - u0) * Math.sin(t * Math.PI), k * Math.min(1, (t * 2 - 1) * 5)),
+    (t) => {
+      const a = t < 0.5 ? -1 : 1;
+      return norm(
+        add(
+          S(Math.min(0.98, Math.sin(t * Math.PI)), a * 0.6),
+          S(Math.min(0.98, Math.sin(t * Math.PI)), a),
+          -1,
+        ),
+      );
+    },
+    h * DN,
+    col,
+    M,
+    { off: 0, n: 44, max: 9 },
+  );
+const oval = (u) => Math.pow(Math.sin(Math.PI * Math.min(1, u * 0.9 + 0.09)), 0.7),
+  wide = (u) => Math.pow(Math.sin(Math.PI * Math.min(1, u * 0.8 + 0.1)), 0.62),
+  point2 = (u) => Math.pow(Math.sin(Math.PI * Math.min(1, Math.pow(u, 0.8) * 0.96 + 0.035)), 0.9);
+Object.assign(FL, {
+  daisy(M, b = 1) {
+    const o = [];
+    for (let ring = 0; ring < 2; ring++)
+      for (let i = 0; i < 17; i++) {
+        const j = rr(-1, 1);
+        petal(
+          o,
+          M,
+          ((i + ring * 0.5) * 6.2832) / 17,
+          0.3,
+          ring * -0.04,
+          1.02 + j * 0.05,
+          1.3 + ring * 0.14 + j * 0.07,
+          -0.12 + j * 0.2,
+          0.15,
+          oval,
+          (u, v) =>
+            grad(
+              [
+                [0.62, 0.5, 0.42],
+                [0.93, 0.88, 0.9],
+                [1, 1, 1],
+              ],
+              0.15 + u * 0.9 - ring * 0.18,
+            ),
+          6,
+          0.046,
+          0,
+          0.25,
+        );
+      }
+    dome(o, M, 0.36, -0.02, 0.2, [
+      [1, 0.86, 0.3],
+      [1, 0.68, 0.12],
+      [0.8, 0.42, 0.05],
+    ]);
+    return o;
+  },
+  peony(
+    M,
+    b = 1,
+    pal = [
+      [0.42, 0.03, 0.16],
+      [0.88, 0.24, 0.46],
+      [1, 0.58, 0.72],
+      [1, 0.92, 0.95],
+    ],
+  ) {
+    const o = [],
+      N = 46;
+    for (let i = 0; i < N; i++) {
+      const l = i / (N - 1),
+        j = rr(-1, 1),
+        phi = i * 2.399963,
+        sp = mix(0.75, 0.5, l),
+        L = mix(0.62, 1.38, Math.pow(l, 0.85)) * (1 + j * 0.02),
+        a = mix(0.05, 1.3, Math.pow(l, 1.25)) + j * 0.05,
+        k = mix(-0.35, -1.15, l),
+        r0 = 0.03 + 0.13 * l,
+        y0 = -0.22 * l;
+      const S = (u, v) => {
+        const e = u * (1 - 0.13 * v * v * v * v - 0.05 * Math.abs(Math.sin(v * 4.2 + i))),
+          [r, y, g] = arc(phi, r0, y0, L, a, k, e),
+          z = 0.05 * Math.sin(v * 8 + i * 2) * e * e * e,
+          t = phi + v * sp * (0.55 + 0.45 * e);
+        return [(r + z) * Math.cos(t), y + z * 0.6 - 0.1 * v * v * l, (r + z) * Math.sin(t)];
+      };
+      surf(
+        o,
+        S,
+        "v",
+        rng(mix(0.45, 0.28, l), 1, Math.round(mix(5, 11, l))),
+        mix(0.032, 0.04, l),
+        (u, v) => grad(pal, Math.pow(u, 2.2) * (0.78 + 0.12 * l) * (u > 0.985 ? 1.18 : 0.95) + 0.1),
+        M,
+        { n: 24, max: 8 },
+      );
+    }
+    return o;
+  },
+  lotus(M, b = 1) {
+    const o = [];
+    for (const [n, L, a, k, w, y] of [
+      [7, 1.02, 0.1, -0.1, 0.3, 0.02],
+      [9, 1.22, 0.42, -0.18, 0.32, 0],
+      [11, 1.36, 0.86, -0.3, 0.32, -0.04],
+      [11, 1.3, 1.28, -0.34, 0.28, -0.08],
+    ])
+      for (let i = 0; i < n; i++) {
+        const j = rr(-1, 1);
+        petal(
+          o,
+          M,
+          ((i + a) * 6.2832) / n,
+          0.12,
+          y,
+          L * (1 + j * 0.04),
+          a + j * 0.04,
+          k,
+          w,
+          point2,
+          (u, v) =>
+            grad(
+              [
+                [1, 0.9, 0.86],
+                [1, 0.8, 0.86],
+                [1, 0.52, 0.7],
+                [0.96, 0.26, 0.52],
+              ],
+              u * u * 0.95 + (Math.abs(v) > 0.85 ? 0.08 : 0),
+            ),
+          9,
+          0.046,
+          0,
+          0.55,
+        );
+      }
+    dome(o, M, 0.24, 0.2, 0.06, [
+      [1, 0.86, 0.36],
+      [0.92, 0.74, 0.22],
+    ]);
+    for (let i = 0; i < 26; i++) {
+      const a = i * 2.4,
+        c = (u) => [(0.2 + 0.16 * u) * Math.cos(a), 0.05 + 0.4 * u, (0.2 + 0.16 * u) * Math.sin(a)];
+      strand(
+        o,
+        c,
+        () => [-Math.sin(a), 0, Math.cos(a)],
+        0.034,
+        () => [1, 0.76, 0.26],
+        M,
+        { off: 0, max: 7 },
+      );
+    }
+    return o;
+  },
+  poppy(M, b = 1) {
+    const o = [];
+    for (let i = 0; i < 6; i++) {
+      const inn = i % 2;
+      petal(
+        o,
+        M,
+        i * 1.0472,
+        0.06,
+        inn ? 0.04 : -0.03,
+        inn ? 1.12 : 1.28,
+        inn ? 0.72 : 1.02,
+        -0.55,
+        inn ? 0.66 : 0.78,
+        wide,
+        (u, v) => {
+          const m = Math.max(0, 1 - u / 0.24);
+          return mv(
+            grad(
+              [
+                [0.62, 0.03, 0.03],
+                [0.95, 0.13, 0.08],
+                [1, 0.34, 0.2],
+                [1, 0.62, 0.46],
+              ],
+              u * 0.85 + 0.08 * Math.cos(v * 9 + i),
+            ),
+            [0.1, 0.02, 0.06],
+            m,
+          );
+        },
+        inn ? 13 : 15,
+        0.05,
+        0.03,
+        0.5,
+        20,
+      );
+    }
+    for (let i = 0; i < 6; i++) {
+      const inn = i % 2,
+        phi = i * 1.0472,
+        S = (u, v) => {
+          const [r, y, g] = arc(
+              phi,
+              0.06,
+              inn ? 0.04 : -0.03,
+              inn ? 1.12 : 1.28,
+              inn ? 0.72 : 1.02,
+              -0.55,
+              u,
+            ),
+            w = (inn ? 0.66 : 0.78) * wide(u),
+            q = v * v * w * 0.5 + 0.03 * Math.sin(v * 7 + phi * 5) * u * u * u;
+          return [
+            (r - Math.cos(g) * q) * Math.cos(phi) - Math.sin(phi) * v * w,
+            y + Math.sin(g) * q,
+            (r - Math.cos(g) * q) * Math.sin(phi) + Math.cos(phi) * v * w,
+          ];
+        };
+      surf(o, S, "v", [0.9, 0.95, 1], 0.048, () => [1, 0.5, 0.34], M, { n: 26 });
+    }
+    dome(o, M, 0.17, 0.06, 0.14, [
+      [0.62, 0.74, 0.42],
+      [0.36, 0.46, 0.24],
+    ]);
+    for (let i = 0; i < 46; i++) {
+      const a = i * 2.4,
+        L = 0.2 + (0.12 * (i % 3)) / 2,
+        c = (u) => [(0.13 + L * u) * Math.cos(a), 0.05 + 0.24 * u, (0.13 + L * u) * Math.sin(a)];
+      strand(
+        o,
+        c,
+        () => [-Math.sin(a), 0, Math.cos(a)],
+        0.034,
+        (u) => (u > 0.7 ? [0.98, 0.8, 0.52] : [0.42, 0.22, 0.36]),
+        M,
+        { off: 0, max: 7 },
+      );
+    }
+    return o;
+  },
+  hydra(M, b = 1) {
+    const o = [],
+      N = 96;
+    for (let i = 0; i < N; i++) {
+      const y = 1 - (1.62 * (i + 0.5)) / N,
+        r = Math.sqrt(1 - y * y),
+        a = i * 2.399963,
+        d = [r * Math.cos(a), y * 0.86, r * Math.sin(a)],
+        q = place(
+          d,
+          1,
+          d.map((x) => x * 0.98),
+          i * 1.7,
+        ),
+        t = rr(0, 1),
+        pal = [
+          mv([0.1, 0.1, 0.42], [0.34, 0.08, 0.44], t),
+          mv([0.32, 0.44, 0.98], [0.72, 0.36, 0.94], t),
+          mv([0.76, 0.86, 1], [0.96, 0.8, 1], t),
+        ],
+        MM = { s: M.s, v: (x) => M.v(q.v(x)), p: (x) => M.p(q.p(x)) };
+      for (let k = 0; k < 4; k++)
+        petal(
+          o,
+          MM,
+          k * 1.5708,
+          0.02,
+          0,
+          0.235,
+          1.22,
+          0.2,
+          0.115,
+          wide,
+          (u) => grad(pal, 0.25 + u * 0.8),
+          4,
+          0.042,
+          0,
+          0.1,
+          6,
+        );
+      strand(
+        o,
+        (u) => [(u - 0.5) * 0.09, 0.03, 0],
+        () => [0, 0, 1],
+        0.05,
+        () => [1, 0.95, 0.72],
+        MM,
+        { off: 0, max: 6 },
+      );
+    }
+    return o;
+  },
+});
+const bloom5 = (o, M) => {
+  for (let k = 0; k < 5; k++) {
+    const phi = k * 1.2566,
+      S = (u, v) => {
+        const w = 0.5 * Math.pow(Math.sin(Math.PI * Math.min(1, u * 0.74 + 0.1)), 0.62),
+          r =
+            0.05 +
+            u * (1 - 0.2 * (1 - Math.min(1, Math.abs(v) * 2.2)) * Math.max(0, u - 0.7) * 3.3);
+        return [
+          r * Math.cos(phi) - Math.sin(phi) * v * w,
+          0.06 + 0.22 * u * u + v * v * 0.1,
+          r * Math.sin(phi) + Math.cos(phi) * v * w,
+        ];
+      };
+    surf(
+      o,
+      S,
+      "u",
+      [-0.8, -0.4, 0, 0.4, 0.8],
+      0.088,
+      (u) =>
+        grad(
+          [
+            [0.95, 0.24, 0.48],
+            [1, 0.52, 0.7],
+            [1, 0.74, 0.84],
+          ],
+          u,
+        ),
+      M,
+      { n: 8, max: 5 },
+    );
+    surf(o, S, "v", [0.93], 0.092, () => [1, 0.82, 0.89], M, { n: 12, max: 5 });
+  }
+  for (let k = 0; k < 6; k++) {
+    const a = k * 1.0472 + 0.4,
+      c = (u) => [(0.03 + 0.3 * u) * Math.cos(a), 0.14 + 0.26 * u, (0.03 + 0.3 * u) * Math.sin(a)];
+    strand(
+      o,
+      c,
+      () => [-Math.sin(a), 0, Math.cos(a)],
+      0.075,
+      (u) => (u > 0.6 ? [1, 0.82, 0.4] : [0.92, 0.26, 0.48]),
+      M,
+      { off: 0, max: 5 },
+    );
+  }
+};
+const BARK = [0.5, 0.3, 0.32];
+const sakura = () => {
+  const o = [],
+    B = [
+      [
+        [-1.25, -2.5, -0.3],
+        [-0.9, -1.2, 0],
+        [-0.5, 0.1, 0.1],
+        [1.15, 1.05, 0],
+      ],
+      [
+        [-0.72, -0.62, 0.05],
+        [-0.95, 0.15, 0.1],
+        [-1.0, 0.8, 0.1],
+        [-0.72, 1.45, 0],
+      ],
+      [
+        [-0.15, 0.18, 0.08],
+        [0.1, 0.75, 0.2],
+        [0.25, 1.1, 0.1],
+        [0.12, 1.7, 0],
+      ],
+      [
+        [-0.42, -0.12, 0.08],
+        [0.2, -0.3, 0.3],
+        [0.75, -0.25, 0.3],
+        [1.2, 0.1, 0.2],
+      ],
+    ];
+  B.forEach((P, i) => stem(o, P, i ? 0.03 : 0.06, i ? 3 : 7, 0.042, BARK));
+  let q = 0;
+  B.forEach((P, b) => {
+    const n = [7, 4, 4, 5][b];
+    for (let i = 0; i < n; i++) {
+      const t = b ? 0.22 + (0.78 * (i + 0.5)) / n : 0.42 + (0.58 * (i + 0.5)) / n,
+        c = bz(P, t),
+        a = q++ * 2.4,
+        s = rr(0.3, 0.38);
+      bloom5(
+        o,
+        place(
+          [Math.cos(a) * 0.55, 0.35 + 0.3 * Math.sin(a), 0.95],
+          s,
+          add(c, [Math.cos(a) * 0.13, Math.sin(a) * 0.13, 0.1 + (q % 3) * 0.09]),
+          a,
+        ),
+      );
+    }
+  });
+  for (let i = 0; i < 9; i++) {
+    const c = [rr(-1.1, 1.2), rr(-2.0, -0.7), rr(-0.3, 0.5)],
+      a = rr(0, 6);
+    surf(
+      o,
+      (u, v) => [
+        c[0] + (u - 0.5) * 0.2 * Math.cos(a) - v * 0.05 * Math.sin(a),
+        c[1] + (u - 0.5) * 0.2 * Math.sin(a) + v * 0.05 * Math.cos(a),
+        c[2] + v * v * 0.04,
+      ],
+      "u",
+      rng(-1, 1, 3),
+      0.036,
+      () => [1, 0.76, 0.86],
+      null,
+      { n: 6 },
+    );
+  }
+  return o;
+};
+const orch = (o, M) => {
+  const sep = (u) => Math.pow(Math.sin(Math.PI * Math.min(1, u * 0.86 + 0.08)), 0.7),
+    C = (u) =>
+      grad(
+        [
+          [0.82, 0.14, 0.5],
+          [1, 0.52, 0.78],
+          [1, 0.84, 0.93],
+          [1, 0.97, 1],
+        ],
+        u * 1.12,
+      ),
+    pt = (phi, L, w, y, f = sep) => {
+      const S = (u, v) => {
+        const W2 = w * f(u),
+          r = 0.05 + L * u;
+        return [
+          r * Math.cos(phi) - Math.sin(phi) * v * W2,
+          y + 0.14 * Math.sin(u * 2.4) - v * v * 0.1 * W2,
+          r * Math.sin(phi) + Math.cos(phi) * v * W2,
+        ];
+      };
+      surf(o, S, "v", rng(0.22, 0.9, 7), 0.074, (u) => C(u * 0.94), M, { n: 14, max: 7 });
+      rim(o, S, 0.074, () => [1, 0.95, 0.98], M);
+    };
+  for (const a of [-1.5708, 0.62, 2.52]) pt(a, 1.0, 0.36, -0.05);
+  for (const a of [-0.3, 3.44]) pt(a, 1.08, 0.66, 0.04, wide);
+  for (const [phi, L, w] of [
+    [1.5708, 0.5, 0.22],
+    [0.95, 0.34, 0.15],
+    [2.19, 0.34, 0.15],
+  ]) {
+    const S = (u, v) => [
+      (0.03 + L * u) * Math.cos(phi) -
+        Math.sin(phi) * v * w * Math.sin(Math.PI * (0.15 + 0.75 * u)),
+      0.14 + 0.3 * Math.sin(u * 2.6),
+      (0.03 + L * u) * Math.sin(phi) +
+        Math.cos(phi) * v * w * Math.sin(Math.PI * (0.15 + 0.75 * u)),
+    ];
+    surf(
+      o,
+      S,
+      "u",
+      rng(-1, 1, 4),
+      0.066,
+      (u) =>
+        grad(
+          [
+            [1, 0.8, 0.3],
+            [0.96, 0.1, 0.42],
+            [0.72, 0.02, 0.32],
+          ],
+          u,
+        ),
+      M,
+      { n: 8, max: 6 },
+    );
+  }
+};
+const orchid = () => {
+  const o = [],
+    P = [
+      [-0.75, -3.3, -0.2],
+      [-1.15, -0.6, 0],
+      [-0.75, 1.75, 0.1],
+      [1.15, 0.95, 0.15],
+    ];
+  stem(o, P, 0.036, 4, 0.042);
+  [
+    [0.5, 0.6],
+    [0.66, 0.6],
+    [0.8, 0.55],
+    [0.91, 0.47],
+    [1, 0.36],
+  ].forEach(([t, s], i) => {
+    const c = bz(P, t),
+      d = add(c, [[-0.28, 0.42, 0.1, 0.34, 0.3][i], [-0.1, 0.16, -0.42, 0.05, -0.38][i], 0.26]);
+    strand(
+      o,
+      (u) => mv(c, d, u),
+      () => [0, 0, 1],
+      0.036,
+      () => SG,
+      null,
+      { off: 0 },
+    );
+    orch(o, place([i % 2 ? 0.3 : -0.22, 0.1, 1], s, d, 0));
+  });
+  for (const [x, y, z, L] of [
+    [1, 0.18, 0.3, 1.35],
+    [-1, 0.12, 0.35, 1.2],
+    [0.5, 0.5, 0.6, 1],
+  ])
+    leaf(o, [-0.72, -2.35, 0], [x, y, z], L, 0.042);
+  return o;
+};
+const bz = (P, s) =>
+  [0, 1, 2].map(
+    (i) =>
+      (1 - s) ** 3 * P[0][i] +
+      3 * (1 - s) ** 2 * s * P[1][i] +
+      3 * (1 - s) * s * s * P[2][i] +
+      s ** 3 * P[3][i],
+  );
+const stem = (o, P, r, rows, h, col = SG) => {
+  for (let k = 0; k < rows; k++) {
+    const a0 = (k * 6.2832) / rows;
+    strand(
+      o,
+      (s) => {
+        const c = bz(P, s),
+          t = norm(add(bz(P, Math.min(1, s + 0.01)), bz(P, Math.max(0, s - 0.01)), -1)),
+          a = norm(cross(t, [1, 0, 0.01])),
+          b = cross(t, a),
+          g = a0 + s * 5;
+        return add(add(c, a, r * Math.cos(g)), b, r * Math.sin(g));
+      },
+      (s) => [Math.cos(a0 + s * 5), 0.2, Math.sin(a0 + s * 5)],
+      h,
+      () => {
+        const q = rr(0.75, 1.1);
+        return col.map((x) => x * q);
+      },
+    );
+  }
+};
+/* лист: своя форма у каждого, волнистый край, изгиб и жилки от середины, как у живого */
+const leaf = (o, base, dir, L, h = 0.036) => {
+  const rn = (k) => {
+      const x =
+        Math.sin(base[0] * 37.1 + dir[0] * 91.7 + dir[1] * 53.3 + L * 17.9 + k * 12.9898) *
+        43758.5453;
+      return x - Math.floor(x);
+    },
+    rs = (k) => rn(k) * 2 - 1;
+  const d = norm(dir),
+    sd = norm(cross(d, [0, 1, 0])),
+    up = cross(sd, d),
+    ph = rn(1) * 6.28,
+    as = 0.16 * rs(2),
+    bend = 0.2 * rs(3),
+    tw = 0.38 * rs(4) + 0.1,
+    dr = 0.3 + 0.26 * rn(5),
+    fold = 0.3 + 0.25 * rn(6),
+    wd = 0.32 + 0.05 * rn(7);
+  const S = (u, v) => {
+    const a = tw * u,
+      c = Math.cos(a),
+      n = Math.sin(a),
+      A = [0, 1, 2].map((i) => sd[i] * c + up[i] * n),
+      B = [0, 1, 2].map((i) => up[i] * c - sd[i] * n),
+      q = Math.abs(v),
+      pr = Math.pow(Math.sin(Math.PI * Math.pow(Math.min(1, u * 0.97 + 0.02), 0.74)), 0.86),
+      w =
+        L *
+        wd *
+        pr *
+        (1 + (v > 0 ? as : -as)) *
+        (1 +
+          q *
+            q *
+            (0.045 * Math.sin(u * 15 + ph + (v > 0 ? 0 : 1.7)) +
+              0.018 * Math.sin(u * 31 + ph * 2)));
+    let p = add(base, d, u * L);
+    p = add(p, sd, bend * u * u * L);
+    p = add(p, up, (0.13 * Math.sin(Math.PI * u) - dr * u * u) * L);
+    p = add(p, A, v * w);
+    return add(p, B, q * w * fold + q * q * w * 0.15 * Math.sin(u * 11 + ph + (v > 0 ? 0 : 2.2)));
+  };
+  const sid = (u, v) => norm(add(S(Math.min(1, u + 0.015), v), S(Math.max(0, u - 0.015), v), -1)),
+    tone = (u, k) => {
+      const t = 0.76 + 0.42 * u,
+        m = 0.1 * Math.sin(u * 9 + ph);
+      return [SG[0] * k * (t + m * 0.6 + 0.06 * u), SG[1] * k * t, SG[2] * k * (t - m * 0.4)];
+    };
+  const cr = (u, v) =>
+    norm(add(S(u, Math.min(1, v + 0.05)), S(u, Math.max(-1, v - 0.05)), -1)).map((z) => -z);
+  /* середина и край */
+  strand(
+    o,
+    (u) => S(u * 0.98, 0),
+    (u) => cr(u, 0),
+    h * 1.05,
+    (u) => tone(u, 1.34),
+    null,
+    { off: 0, n: 22 },
+  );
+  strand(
+    o,
+    (u) => S(u * 0.9, 0.035),
+    (u) => cr(u, 0.03),
+    h * 0.9,
+    (u) => tone(u, 1.05),
+    null,
+    { off: 0.02, n: 22 },
+  );
+  for (const g of [1, -1]) {
+    strand(
+      o,
+      (u) => S(0.02 + u * 0.97, g),
+      (u) => cr(u, g * 0.95),
+      h * 0.92,
+      (u) => tone(u, 1.22),
+      null,
+      { off: 0, n: 60, max: 4.6 },
+    );
+    /* жилки */
+    const m = 23;
+    for (let i = 0; i < m; i++) {
+      const big = i % 2 == 0,
+        u0 = 0.005 + (0.84 * (i + 0.35 * rs(10 + i + (g > 0 ? 0 : 40)))) / m,
+        rh = (0.27 - 0.13 * u0) * (1 + 0.22 * rs(80 + i + (g > 0 ? 0 : 40))),
+        e = (big ? 0.95 : 0.84) + 0.04 * rs(120 + i);
+      strand(
+        o,
+        (t) =>
+          S(
+            Math.min(0.985, Math.max(0.01, u0 + rh * Math.pow(t, 0.82))),
+            g * (0.05 + (e - 0.05) * t),
+          ),
+        (t) => sid(Math.min(0.98, Math.max(0.02, u0 + rh * t)), g * t * 0.9),
+        h * (big ? 0.88 : 0.76),
+        (t) => tone(Math.min(1, u0 + rh * t), (big ? 1.08 : 0.74) * (0.88 + 0.24 * t)),
+        null,
+        { off: big ? 0.0 : 0.1, n: 14, max: big ? 99 : 7 },
+      );
+    }
+  }
+};
+const AX = [0, Math.cos(0.82), Math.sin(0.82)];
+const plant = (kind, ax = AX, b = 1, off = [0, 0, 0], sc = 1) => {
+  const o = FL[kind](place(ax, sc, off), b),
+    P = [
+      add(off, ax, kind == "sun" ? -0.4 : -0.08),
+      add(off, ax, kind == "sun" ? -1.2 : -0.95),
+      [0.12, -1.6, -0.5],
+      [-0.12, -4.2, -0.25],
+    ];
+  stem(o, P, 0.066, 6, 0.044);
+  leaf(o, bz(P, 0.42), [0.95, 0.3, 0.35], 1.25);
+  leaf(o, bz(P, 0.52), [-0.95, 0.22, 0.45], 1.35);
+  leaf(o, bz(P, 0.72), [0.8, 0.25, 0.6], 1);
+  return o;
+};
+const bouquet = (hd0, pals0) => {
+  const o = [],
+    K = [0, -1.55, 0],
+    hd = hd0 || [
+      ["rose", 0, 0.3, 0.62, 0.56],
+      ["mum", -0.74, 0.34, 0.36, 0.46],
+      ["tulip", 0.76, 0.42, 0.34, 0.48],
+      ["sun", -0.42, 1.0, 0.1, 0.46],
+      ["lily", 0.4, 1.02, 0.12, 0.48],
+      ["rose", -1.1, -0.22, 0.22, 0.42],
+      ["mum", 1.12, -0.16, 0.24, 0.42],
+      ["rose", 0.56, -0.36, 0.62, 0.44],
+      ["tulip", -0.52, -0.34, 0.62, 0.42],
+    ];
+  const pals = [
+    [
+      [0.1, 0, 0.02],
+      [0.42, 0, 0.08],
+      [0.95, 0.07, 0.2],
+      [1, 0.7, 0.72],
+    ],
+    [
+      [0.25, 0.1, 0.08],
+      [0.75, 0.38, 0.32],
+      [1, 0.74, 0.64],
+      [1, 0.94, 0.88],
+    ],
+    [
+      [0.18, 0, 0.12],
+      [0.55, 0.08, 0.35],
+      [0.92, 0.38, 0.66],
+      [1, 0.82, 0.92],
+    ],
+  ];
+  if (pals0) pals.splice(0, 3, ...pals0);
+  let ri = 0;
+  for (const [k, x, y, z, s] of hd) {
+    const c = [x, y, z],
+      ax = norm([x * 0.75, k == "tulip" ? 1.2 : 0.55 + y * 0.35, k == "tulip" ? 0.35 : 0.85]),
+      M = place(ax, s, c, x * 3);
+    const a =
+      k == "rose"
+        ? FL.rose(M, 1, pals[ri++ % pals.length], 0.75)
+        : k == "mum"
+          ? FL.mum(M, 1, 95, undefined, 1.35)
+          : FL[k](M);
+    o.push(...a);
+    stem(o, [add(c, ax, -0.05 * s), add(c, ax, -0.6), [x * 0.25, -1.0, z * 0.3], K], 0.03, 2, 0.04);
+  }
+  for (const [x, y, z, dx, dy] of [
+    [-1.0, 0.35, -0.1, -1, 0.55],
+    [1.05, 0.45, -0.1, 1, 0.6],
+    [0, 1.3, -0.2, 0.1, 1],
+    [-1.1, -0.6, 0.1, -1, -0.1],
+    [1.1, -0.6, 0.1, 1, -0.1],
+    [0.1, -0.62, 0.7, 0.1, -0.2],
+  ])
+    leaf(o, [x * 0.75, y * 0.8, z], [dx, dy, 0.35], 0.85, 0.042);
+  for (let i = 0; i < 13; i++) {
+    const a = i * 2.4,
+      r = 0.1 + 0.05 * (i % 3);
+    stem(
+      o,
+      [
+        add(K, [Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05]),
+        [Math.cos(a) * r * 0.6, -1.8, Math.sin(a) * r * 0.6],
+        [Math.cos(a) * r * 1.6, -2.2, Math.sin(a) * r * 1.6],
+        [Math.cos(a) * r * 3, -2.75, Math.sin(a) * r * 3],
+      ],
+      0.022,
+      2,
+      0.04,
+    );
+  }
+  for (let y = -1.68; y < -1.4; y += 0.036)
+    strand(
+      o,
+      (t) => [
+        (0.17 + (y + 1.55) ** 2 * 2) * Math.cos(t * 6.2832 + y * 20),
+        y,
+        (0.17 + (y + 1.55) ** 2 * 2) * Math.sin(t * 6.2832 + y * 20),
+      ],
+      () => [0, 1, 0],
+      0.038,
+      () => [1, 0.55, 0.7],
+      null,
+      { off: 0, max: 6 },
+    );
+  for (const s of [-1, 1]) {
+    const S = (u, v) => [
+      s * (0.12 + 0.62 * Math.sin(u * Math.PI) * 0.9 * (1 - 0.2 * u)),
+      -1.53 + 0.3 * Math.sin(u * 2 * Math.PI) * 0.9 + v * 0.03,
+      0.2 + v * 0.09 + 0.05 * Math.sin(u * 6),
+    ];
+    surf(o, S, "u", rng(-1, 1, 5), 0.04, () => [1, 0.6, 0.74], null);
+    const Q = (u, v) => [
+      s * (0.08 + 0.36 * u) + v * 0.05,
+      -1.6 - 0.85 * u,
+      0.22 + 0.06 * Math.sin(u * 7),
+    ];
+    surf(o, Q, "u", rng(-1, 1, 4), 0.04, () => [0.98, 0.48, 0.64], null);
+  }
+  return o;
+};
+/* портрет: ровные строки слов, цвет берётся из рисунка */
+const PW = 2.5,
+  PH = 3.1,
+  PY = -0.12;
+const portrait = () => {
+  const o = [],
+    h = 0.0185;
+  for (let y = PH / 2; y > -PH / 2; y -= h * 1.02) {
+    let x = -PW / 2 - R() * 0.1;
+    while (x < PW / 2) {
+      const f = pick(),
+        w = h * f.as;
+      o.push({
+        p: [x + w / 2, y + PY, 0],
+        T: [1, 0, 0],
+        N: [0, 0, 1],
+        c: [0, 0, 0],
+        h: h * 1.3,
+        f,
+      });
+      x += w + h * 0.18;
+    }
+  }
+  return o;
+};
+
+const VS = `#version 300 es
+precision highp float;uniform mat4 V,P;uniform float t,time,wild,pa,pb;uniform vec2 gather;uniform vec4 G[40],O[40];uniform vec3 core;uniform float rl,clipY,A[40];uniform vec4 B0,B1;
+vec3 rod(vec3 v,vec3 k,float a){float c=cos(a),s=sin(a);return v*c+cross(k,v)*s+k*dot(k,v)*(1.-c);}
+layout(location=0)in vec2 q;layout(location=1)in vec4 rnd;
+layout(location=2)in vec4 a0;layout(location=3)in vec4 a1;layout(location=4)in vec4 a2;layout(location=5)in vec4 a3;
+layout(location=6)in vec4 b0;layout(location=7)in vec4 b1;layout(location=8)in vec4 b2;layout(location=9)in vec4 b3;
+out vec2 uv,lp;out vec3 col;out float d,al,pm;
+void main(){float k=clamp((t*(1.+wild*.55)-rnd.x*.55*wild),0.,1.);k=k*k*(3.-2.*k);
+ vec3 p=mix(a0.xyz,b0.xyz,k),T=normalize(mix(a1.xyz,b1.xyz,k)+1e-4),N=normalize(mix(a2.xyz,b2.xyz,k)+1e-4);
+ float s=mix(a0.w,b0.w,k),e=sin(k*3.14159)*wild,an=rnd.y*6.283;
+ int si=int(b3.w+(rl>.5?.02:.5));float hot=0.;vec4 g0=G[si],o0=O[si];float bg=g0.w,cr=cos(o0.w),sr=sin(o0.w);
+ if(rl>.5&&si<21){vec3 bc=si==0?B0.xyz:g0.xyz,bx=si==0?B1.xyz:o0.xyz;float bl=si==0?mix(1.,B0.w,smoothstep(.05,.95,k)):o0.w;
+ if(si>11){float z=clamp((bl-(b3.w-float(si))/.92)/.20,0.,1.);z=z*z*(3.-2.*z);s*=z;p-=T*(1.-z)*.05;bl=1.;}
+ if(bl<.999){vec3 L=p-bc;float r=length(L)+1e-5,th=acos(clamp(dot(L/r,bx),-1.,1.)),w=si>0?1.:(1.-smoothstep(1.9,2.5,th))*(1.-smoothstep(1.9,2.4,r)),b=clamp(bl*1.45-.45*min(1.,th/1.6),0.,1.);b=b*b*(3.-2.*b);float da=-th*(1.-mix(.16,1.,b))*w;vec3 ax=cross(bx,L);if(length(ax)>1e-4){ax=normalize(ax);p=bc+rod(L,ax,da)*mix(1.,mix(.80,1.,b),w);T=rod(T,ax,da);N=rod(N,ax,da);}s*=mix(1.,mix(.72,1.,b),w);}
+ if(si>0&&si<12){p=g0.xyz+(p-g0.xyz)*bg;float u=clamp(A[si]*1.55-rnd.x*.55,0.,1.),k2=u*u*(3.-2.*u),w=1.-k2,a3=an+w*2.4,cz=rnd.w*2.-1.,cq=sqrt(1.-cz*cz),cr2=.22+.68*pow(rnd.z,.8);p=mix(g0.xyz+vec3(cos(a3)*cq,cz*.85,sin(a3)*cq)*cr2,p,k2);T=normalize(mix(vec3(cos(an*7.),.3*sin(an*5.),.4*sin(an*7.)),T,k2)+1e-4);s=mix(.050+.03*rnd.w,s,k2)*smoothstep(0.,.22,u);hot=smoothstep(.55,.98,u)*(1.-smoothstep(.985,1.,A[si]))*.6;}
+ }else if(si>0){vec3 L=(p-g0.xyz)*bg;if(si>35){mat3 qq=mat3(cr,0.,-sr,0.,1.,0.,sr,0.,cr);L=qq*L;T=qq*T;N=qq*N;}else if(si>23){mat3 q1=mat3(cr,0.,-sr,0.,1.,0.,sr,0.,cr),q2=mat3(1.,0.,0.,0.,cr,sr,0.,-sr,cr),qq=q1*q2;L=qq*L;T=qq*T;N=qq*N;}p=g0.xyz+L+o0.xyz;s*=bg<.02?0.:mix(.45,1.,min(bg,1.));if(si>35)s*=1.-smoothstep(1.25,1.8,bg);}
+ if(si>20&&si<36&&p.y<clipY)s=0.;
+ p+=vec3(cos(an+k*3.),rnd.z*1.6-.8,sin(an+k*3.))*e*(.35+rnd.z*.75);T=normalize(T+vec3(cos(an),.3*sin(an*3.),sin(an))*e*.9);
+ float g=clamp((time-gather.x-rnd.x*gather.y*.6)/(gather.y*.4+.01),0.,1.);g=1.-pow(1.-g,3.);
+ vec3 far=vec3(cos(an)*(1.6+3.*rnd.z),rnd.w*7.-3.6,sin(an)*(1.4+2.4*rnd.z)-.6)+vec3(sin(time*.4+an*3.),cos(time*.33+an*5.),0)*.2;
+ vec3 T0=normalize(vec3(cos(an*7.),.25*sin(an*5.),.5*sin(an*7.)));p=mix(far,p,g);p.xz+=vec2(cos(an+g*4.),sin(an+g*4.))*g*(1.-g)*1.1;T=normalize(mix(T0,T,g)+1e-4);s=mix(.055+.03*rnd.w,s,g);
+ vec4 I=k<.5?vec4(a1.w,a2.w,a3.xy):vec4(b1.w,b2.w,b3.xy);
+ mat3 M=mat3(V);vec3 E=(V*vec4(p,1)).xyz,tv=M*T,nv=M*N;if(dot(nv,E)>0.)nv=-nv;vec3 sv=cross(nv,tv);sv=length(sv)<.02?vec3(0,1,0):normalize(sv);if(tv.x<0.){tv=-tv;sv=-sv;}
+ if(si>35)s*=smoothstep(.16,.46,abs(nv.z));
+ vec3 of=T*q.x*.5*I.y*s;lp=p.xy+vec2(q.x*.5*I.y*s,q.y*.5*s);
+ E+=tv*q.x*.5*I.y*s+sv*q.y*.5*s;
+ uv=vec2(q.x*.5+.5,.5-q.y*.5)*vec2(I.y*64./2048.,64./2048.)+vec2(floor(I.x)*.25,fract(I.x));
+ col=mix(a3.rgb,b3.rgb,k);if(rl<.5&&si>0&&si<21)col=mix(core,col,smoothstep(.25,1.,bg));col*=(1.+hot+.30*max(0.,dot(nv,normalize(vec3(-.4,.55,.8)))));col=mix(mix(vec3(1.,.35,.58),vec3(1.,.85,.9),rnd.w)*.75,col,g);
+ pm=mix(pa,pb,smoothstep(.55,1.,k))*g;al=smoothstep(0.,.5,time+1.-rnd.x*.8);d=-E.z;gl_Position=P*vec4(E,1);if(s<.004)gl_Position=vec4(9,9,9,1);}`;
+const FS = `#version 300 es
+precision highp float;in vec2 uv,lp;in vec3 col;in float d,al,pm;uniform sampler2D tex,face;uniform float D,fogk,flash;out vec4 o;
+void main(){float a=texture(tex,uv,-.8).r*1.75*al;if(a<.12&&pm<.02)discard;vec3 c=mix(col,vec3(0),clamp((d-D+.55)*fogk,0.,.80));
+ vec2 f=vec2(lp.x/2.5+.5,.5-(lp.y+.12)/3.1);vec3 g=texture(face,f).rgb;if(f.x<0.||f.x>1.||f.y<0.||f.y>1.)g=vec3(0);float A=min(a,1.);c=mix(c,g*(.50+.72*A),pm);c*=1.+flash;if(max(c.r,max(c.g,c.b))<.02)discard;o=vec4(c,mix(A,1.,pm));}`;
+const pr = gl.createProgram();
+for (const [t, s] of [
+  [gl.VERTEX_SHADER, VS],
+  [gl.FRAGMENT_SHADER, FS],
+]) {
+  const h = gl.createShader(t);
+  gl.shaderSource(h, s);
+  gl.compileShader(h);
+  if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(h));
+  gl.attachShader(pr, h);
+}
+gl.linkProgram(pr);
+const UL = {},
+  U = (n) => (n in UL ? UL[n] : (UL[n] = gl.getUniformLocation(pr, n)));
+const atlas = (own) => {
+  const mk = (w, h) => {
+    const a = document.createElement("canvas");
+    a.width = w;
+    a.height = h;
+    const x = a.getContext("2d", { willReadFrequently: w < 200 });
+    x.fillStyle = "#000";
+    x.fillRect(0, 0, w, h);
+    x.fillStyle = x.strokeStyle = "#fff";
+    x.lineWidth = 1.6;
+    x.font = '400 46px Mazzard,system-ui,"Noto Sans",sans-serif';
+    x.textBaseline = "middle";
+    return [a, x];
+  };
+  const look = (t) => {
+      const [, x] = mk(64, 64);
+      x.fillText(t, 4, 32);
+      return x.getImageData(0, 0, 64, 64).data.join();
+    },
+    b1 = look("\u{10FFFE}"),
+    b2 = look("\u0378"),
+    ok = (t) => {
+      const g = look([...t][0]);
+      return g != b1 && g != b2;
+    };
+  let main = (own || []).filter(ok);
+  const mine = main.length > 0;
+  if (!mine) main = LOVE.filter(ok).slice(0, 100);
+  const ny = mine ? [] : NYW,
+    short = mine
+      ? [
+          ...new Set(
+            main
+              .flatMap((t) => t.split(/\s+/))
+              .map((t) => t.replace(/[.,!?:;«»"()]/g, ""))
+              .filter((t) => t.length > 2 && t.length < 9),
+          ),
+        ].slice(0, 40)
+      : [];
+  const XT = (window.LETTER || []).slice(0, 12),
+    all = [...main, ...ny, ...short].slice(0, 128 - XT.length),
+    nA = all.length;
+  all.push(...XT);
+  const [a, x] = mk(AW, AW);
+  ph = all.map((t, i) => {
+    const c = i >> 5,
+      y = (i % 32) * RH;
+    x.fillText(t, c * CW + 4, y + 32, CW - 12);
+    x.strokeText(t, c * CW + 4, y + 32, CW - 12);
+    return { y: y / AW + c, as: Math.min(CW, x.measureText(t).width + 8) / RH };
+  });
+  const A = main.length,
+    B = A + ny.length;
+  SETS = { love: ph.slice(0, A), ny: mine ? ph.slice(0, A) : ph.slice(A, B), few: ph.slice(B, nA) };
+  window.XP = ph.slice(nA);
+  ph = ph.slice(0, nA);
+  tex(a, 0);
+};
+const tex = (a, u) => {
+  gl.activeTexture(gl.TEXTURE0 + u);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, a);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+};
+const perm = [...Array(W)].map((_, i) => i);
+for (let i = W - 1; i > 0; i--) {
+  const j = (R() * (i + 1)) | 0;
+  [perm[i], perm[j]] = [perm[j], perm[i]];
+}
+const SH = {},
+  info = {};
+let VA, Q, RB;
+const shape = (name, list) => {
+  const n = list.length,
+    d = new Float32Array(W * 16);
+  info[name] = n;
+  for (let i = 0; i < W; i++) {
+    const s = n > W ? list[Math.floor((i * n) / W)] : list[i % n],
+      k = perm[i] * 16;
+    d.set([...s.p, i < n ? s.h : 0, ...s.T, s.f.y, ...s.N, s.f.as, ...s.c, s.g || 0], k);
+  }
+  const b = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
+  SH[name] = b;
+};
+const glinit = () => {
+  VA = gl.createVertexArray();
+  gl.bindVertexArray(VA);
+  Q = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, Q);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  RB = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, RB);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(W * 4).map(R), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribDivisor(1, 1);
+};
+/* s: {a,b,t,wild,zoom,pitch,yaw,cx,cy,gather,fog,flash} */
+const G1 = new Float32Array(160).map((_, i) => (i % 4 == 3 ? 1 : 0)),
+  O1 = new Float32Array(160);
+const A1 = new Float32Array(40).fill(1);
+const draw = (time, s) => {
+  const w = cv.width,
+    h = cv.height,
+    asp = w / h,
+    f = 1 / Math.tan(0.33),
+    D = Math.max((1.66 * f) / asp, 2.75 * f) * s.zoom,
+    n = 0.05,
+    z = 60,
+    P = [f / asp, 0, 0, 0, 0, f, 0, 0, 0, 0, (z + n) / (n - z), -1, 0, 0, (2 * z * n) / (n - z), 0];
+  const cy = Math.cos(s.yaw),
+    sy = Math.sin(s.yaw),
+    cx = Math.cos(s.pitch),
+    sx = Math.sin(s.pitch),
+    V = [
+      cy,
+      sx * sy,
+      -cx * sy,
+      0,
+      0,
+      cx,
+      sx,
+      0,
+      sy,
+      -sx * cy,
+      cx * cy,
+      0,
+      (((s.cx || 0) * D) / f) * asp,
+      ((s.cy ?? 0.36) * D) / f,
+      -D,
+      1,
+    ];
+  gl.viewport(0, 0, w, h);
+  gl.clearColor(0, 0, 0, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+  gl.useProgram(pr);
+  gl.bindVertexArray(VA);
+  for (const [nm, o] of [
+    [s.a, 2],
+    [s.b || s.a, 6],
+  ]) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, SH[nm]);
+    for (let i = 0; i < 4; i++) {
+      gl.enableVertexAttribArray(o + i);
+      gl.vertexAttribPointer(o + i, 4, gl.FLOAT, false, 64, i * 16);
+      gl.vertexAttribDivisor(o + i, 1);
+    }
+  }
+  gl.uniformMatrix4fv(U("V"), false, V);
+  gl.uniformMatrix4fv(U("P"), false, P);
+  gl.uniform4fv(U("G[0]"), s.G || G1);
+  gl.uniform4fv(U("O[0]"), s.O || O1);
+  gl.uniform3fv(U("core"), s.core || [1, 0.3, 0.5]);
+  gl.uniform1i(U("tex"), 0);
+  gl.uniform1i(U("face"), 1);
+  gl.uniform2fv(U("gather"), s.gather || [-9, 1]);
+  gl.uniform1f(U("rl"), s.rl || 0);
+  gl.uniform1f(U("clipY"), s.clipY ?? -99);
+  gl.uniform1fv(U("A[0]"), s.A || A1);
+  gl.uniform4fv(U("B0"), s.B0 || [0, 0, 0, 1]);
+  gl.uniform4fv(U("B1"), s.B1 || [0, 1, 0, 0]);
+  for (const [k, v] of Object.entries({
+    t: s.b ? s.t : 0,
+    time,
+    wild: s.wild || 0,
+    pa: s.a == "face" ? 1 : 0,
+    pb: (s.b || s.a) == "face" ? 1 : 0,
+    D,
+    fogk: s.fog ?? 0.33,
+    flash: s.flash || 0,
+  }))
+    gl.uniform1f(U(k), v);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, W);
+};
+
+/* ёлка и салют */
+const GOLD = [
+    [0.55, 0.2, 0.04],
+    [1, 0.62, 0.18],
+    [1, 0.93, 0.75],
+  ],
+  PINK = [
+    [0.45, 0.02, 0.2],
+    [1, 0.3, 0.52],
+    [1, 0.86, 0.92],
+  ],
+  WHT = [
+    [0.5, 0.36, 0.42],
+    [0.95, 0.8, 0.86],
+    [1, 1, 1],
+  ],
+  VIO = [
+    [0.22, 0.06, 0.42],
+    [0.62, 0.36, 0.95],
+    [0.93, 0.86, 1],
+  ];
+const tree = (o) => {
+  const N = 7;
+  for (let k = 0; k < N; k++) {
+    const t = k / (N - 1),
+      yt = -0.92 + 1.8 * t,
+      R0 = 1.22 * (1 - t) + 0.2,
+      H = 0.62 * (1 - t * 0.45),
+      n = Math.round(46 * (1 - t) + 14);
+    for (let q = 0; q < n; q++) {
+      const a = (q / n) * 6.2832 + k * 0.6,
+        l = rr(0.86, 1.04);
+      strand(
+        o,
+        (u) => {
+          const r = R0 * l * (0.1 + 0.9 * u),
+            y = yt + H * (0.55 - 0.95 * u + 0.28 * u * u * u);
+          return [r * Math.cos(a), y, r * Math.sin(a)];
+        },
+        () => [-Math.sin(a), 0, Math.cos(a)],
+        0.044,
+        (u) =>
+          grad(
+            [
+              [0.09, 0.14, 0.12],
+              [0.27, 0.4, 0.35],
+              [0.66, 0.78, 0.72],
+            ],
+            u * u,
+          ),
+        null,
+        { off: 0, n: 16, max: 11 },
+      );
+    }
+  }
+  for (let g = 0; g < 3; g++)
+    strand(
+      o,
+      (u) => {
+        const t = u,
+          a = t * 15 + g * 2.094,
+          r = (1.3 * (1 - t) + 0.1) * 0.96;
+        return [r * Math.cos(a), -1.1 + 2.1 * t, r * Math.sin(a)];
+      },
+      (u) => [0, 1, 0],
+      0.044,
+      () => [1, 0.74, 0.34],
+      null,
+      { off: 0, n: 260, max: 9 },
+    );
+  for (let i = 0; i < 54; i++) {
+    const t = (i + 0.5) / 54,
+      y = -1.12 + 1.95 * t,
+      R0 = 1.3 * (1 - t) + 0.13,
+      a = i * 2.4,
+      c = [
+        [1, 0.3, 0.52],
+        [1, 0.95, 0.97],
+        [1, 0.5, 0.68],
+      ][i % 3];
+    for (let j = 0; j < 5; j++)
+      strand(
+        o,
+        (u) => {
+          const b = u * 6.283,
+            r = 0.085 * Math.sin(((j + 0.6) / 5) * 3.14);
+          return [
+            R0 * Math.cos(a) + r * Math.cos(b),
+            y + 0.085 * Math.cos(((j + 0.6) / 5) * 3.14),
+            R0 * Math.sin(a) + r * Math.sin(b),
+          ];
+        },
+        () => [0, 1, 0],
+        0.036,
+        () => c,
+        null,
+        { off: 0, n: 12, max: 5 },
+      );
+  }
+  for (let i = 0; i < 5; i++)
+    for (let j = -3; j <= 3; j++) {
+      const a = i * 1.2566;
+      strand(
+        o,
+        (u) => {
+          const w = ((1 - u) * 0.075 * j) / 3;
+          return [
+            Math.sin(a) * 0.34 * u + Math.cos(a) * w,
+            1.36 + Math.cos(a) * 0.34 * u - Math.sin(a) * w,
+            0.05,
+          ];
+        },
+        () => [0, 0, 1],
+        0.034,
+        () => [1, 0.86, 0.52],
+        null,
+        { off: 0, n: 6, max: 7 },
+      );
+    }
+};
+
+const burst = (o, c, R0, cols, n) => {
+  const k = o.length;
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (2 * (i + 0.5)) / n,
+      r = Math.sqrt(1 - y * y),
+      a = i * 2.399963,
+      d = [Math.cos(a) * r, y, Math.sin(a) * r],
+      L = R0 * rr(0.8, 1.08);
+    strand(
+      o,
+      (u) => {
+        const t = 0.1 + 0.9 * u;
+        return [
+          c[0] + d[0] * L * t,
+          c[1] + d[1] * L * t - 0.16 * R0 * t * t,
+          c[2] + d[2] * L * t * 0.8,
+        ];
+      },
+      () => [d[2] + 0.01, 0.2, -d[0]],
+      0.052,
+      (u) => grad(cols, u),
+      null,
+      { off: 0, n: 14, max: 9 },
+    );
+  }
+  for (let q = k; q < o.length; q++) o[q].o = c;
+};
+const fall = (l) =>
+  l.map((w) =>
+    w.o
+      ? {
+          ...w,
+          p: [
+            w.o[0] + (w.p[0] - w.o[0]) * 1.16,
+            w.o[1] + (w.p[1] - w.o[1]) * 1.1 - 0.34,
+            w.o[2] + (w.p[2] - w.o[2]) * 1.16,
+          ],
+          c: w.c.map((x) => x * 0.55),
+        }
+      : w,
+  );
+const fir = () => {
+  const o = [];
+  tree(o);
+  burst(o, [-1.02, 1.62, -1.5], 1.05, PINK, 120);
+  burst(o, [1.12, 1.4, -1.6], 0.95, VIO, 110);
+  burst(o, [-1.35, 0.45, -1.7], 0.75, GOLD, 80);
+  return o;
+};
+const point = (l) =>
+  l.map((w) => (w.o ? { ...w, p: w.o.map((c, i) => c + (w.p[i] - c) * 0.03), h: w.h * 0.04 } : w));
+/* Живой цветок: один холст, форма меняется плавно */
+const KIND = {
+  rose: () => plant("rose"),
+  daisy: () => plant("daisy", norm([0, 0.55, 0.85])),
+  peony: () => plant("peony"),
+  poppy: () => plant("poppy", norm([0, 0.62, 0.78])),
+  hydra: () => plant("hydra", norm([0, 0.9, 0.42]), 1, [0, 0.05, 0], 0.98),
+  lotus: () => {
+    const o = FL.lotus(place(norm([0, 1, 0.3]), 1.05, [0, -0.25, 0]), 1);
+    for (const [x, y, z, r] of [
+      [-0.95, -0.98, 0.15, 0.62],
+      [1.0, -1.06, 0.05, 0.7],
+      [0.05, -1.24, 0.55, 0.8],
+    ])
+      for (let q = 0.1; q < r; q += 0.062)
+        strand(
+          o,
+          (t) => [
+            x + q * Math.cos(0.35 + t * 5.7),
+            y - 0.03 * q,
+            z + q * Math.sin(0.35 + t * 5.7) * 0.9,
+          ],
+          (t) => [-Math.cos(0.35 + t * 5.7), 0, -Math.sin(0.35 + t * 5.7)],
+          0.046,
+          () => {
+            const z = rr(0.6, 1.05) * (q > r - 0.07 ? 1.25 : 1);
+            return SG.map((c) => c * z);
+          },
+          null,
+          { off: 0, n: 40 },
+        );
+    return o;
+  },
+  sakura,
+  orchid,
+  roses: () =>
+    bouquet(
+      [
+        ["rose", 0, 0.36, 0.66, 0.5],
+        ["rose", -0.62, 0.42, 0.42, 0.47],
+        ["rose", 0.62, 0.46, 0.42, 0.47],
+        ["rose", -0.32, 1.0, 0.18, 0.45],
+        ["rose", 0.36, 1.04, 0.16, 0.45],
+        ["rose", -1.1, 0.02, 0.16, 0.42],
+        ["rose", 1.1, 0.06, 0.16, 0.42],
+        ["rose", 0.36, -0.24, 0.66, 0.45],
+        ["rose", -0.36, -0.26, 0.66, 0.45],
+        ["rose", -0.95, 0.8, -0.05, 0.4],
+        ["rose", 1.0, 0.84, -0.05, 0.4],
+        ["rose", -0.86, -0.52, 0.36, 0.38],
+        ["rose", 0.88, -0.5, 0.36, 0.38],
+        ["rose", 0.02, 1.48, -0.1, 0.38],
+      ],
+      [
+        [
+          [0.3, 0, 0.05],
+          [0.74, 0.03, 0.13],
+          [1, 0.16, 0.28],
+          [1, 0.72, 0.76],
+        ],
+      ],
+    ),
+  tulip: () => plant("tulip", norm([0, 1, 0.3]), 1, [0, -0.25, 0]),
+  lily: () => plant("lily"),
+  mum: () => plant("mum"),
+  sun: () => plant("sun", norm([0, 0.45, 0.9])),
+  bouq: bouquet,
+  face: portrait,
+  tree: () => point((FIR = fir())),
+  tree1: () => FIR,
+  tree2: () => fall(FIR),
+};
+let FIR;
+const VIEW = {
+  daisy: { zoom: 1.08, pitch: 0.1, dy: 0 },
+  peony: { zoom: 0.98, pitch: 0.24, dy: 0 },
+  lotus: { zoom: 1.1, pitch: 0.3, dy: -0.1 },
+  poppy: { zoom: 1.06, pitch: 0.12, dy: 0 },
+  hydra: { zoom: 1.06, pitch: 0.16, dy: 0 },
+  sakura: { zoom: 1.16, pitch: 0.04, dy: -0.08 },
+  orchid: { zoom: 1.36, pitch: 0.04, dy: -0.06 },
+  roses: { zoom: 1.16, pitch: 0.1, dy: -0.1 },
+  face: { zoom: 0.8, pitch: 0.02, dy: 0.02 },
+  tree: { zoom: 1.2, pitch: 0.1, dy: -0.12 },
+  rose: { zoom: 0.92, pitch: 0.3, dy: 0 },
+  tulip: { zoom: 1.02, pitch: 0.14, dy: 0.04 },
+  lily: { zoom: 0.98, pitch: 0.22, dy: 0.02 },
+  mum: { zoom: 0.98, pitch: 0.22, dy: 0 },
+  sun: { zoom: 1.12, pitch: 0.08, dy: 0 },
+  bouq: { zoom: 1.16, pitch: 0.1, dy: -0.1 },
+};
+const inv = (x) => {
+  let a = 0,
+    b = 1;
+  for (let i = 0; i < 18; i++) {
+    const m = (a + b) / 2;
+    m * m * (3 - 2 * m) < x ? (a = m) : (b = m);
+  }
+  return a;
+};
+const Flower = (() => {
+  const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  let a,
+    b,
+    k0 = 0,
+    T = 0,
+    last = 0,
+    yaw = 0.1,
+    pit = 0,
+    vy = 0,
+    drag = null,
+    moved = 0,
+    run = true,
+    zm = 1;
+  const v = { zoom: 1, pitch: 0.2, cy: 0.3, cx: 0 };
+  const api = {
+    cy: 0.3,
+    cx: 0,
+    scale: 1,
+    started: false,
+    onTap: null,
+    need(k) {
+      if (k.includes("-")) return SV.need(k);
+      for (const n of k == "tree" ? ["tree", "tree1", "tree2"] : [k])
+        if (!SH[n]) {
+          ph = k == "tree" ? SETS.ny : SETS.love;
+          few = SETS.few;
+          DN = DNS[n] || 1;
+          const l = KIND[n]();
+          DN = 1;
+          shape(n, l);
+        }
+    },
+    init(k, own, photo) {
+      atlas(own);
+      const f = document.createElement("canvas");
+      f.width = f.height = 4;
+      tex(photo || f, 1);
+      glinit();
+      api.face = !!photo;
+      if (photo) api.need("face");
+      api.need(k);
+      a = b = k;
+      size();
+      addEventListener("resize", size);
+      requestAnimationFrame(tick);
+    },
+    start() {
+      api.started = true;
+      T = still ? 30 : 0;
+      k0 = -9;
+      if (api.face) {
+        a = b = "bouq";
+        yaw = 0.1;
+        pit = 0;
+      } else if (b.includes("-")) [a, b] = SV.start(b, T);
+    },
+    set(k) {
+      window.SV && SV.cancel();
+      if (k == b) return;
+      api.need(k);
+      if (k.includes("-")) SV.set(k, T);
+      a = k.endsWith("-w") ? k : b;
+      b = k;
+      k0 = T;
+    },
+    get kind() {
+      return b;
+    },
+    pause(x) {
+      run = !x;
+    },
+  };
+  const size = () => {
+    const d = Math.min(devicePixelRatio || 1, 2),
+      w = Math.round(cv.clientWidth * d),
+      h = Math.round(cv.clientHeight * d);
+    if (w && h && (cv.width != w || cv.height != h)) {
+      cv.width = w;
+      cv.height = h;
+    }
+  };
+  const tick = (t) => {
+    requestAnimationFrame(tick);
+    const dt = Math.min(0.05, (t - last) / 1000 || 0);
+    last = t;
+    if (!run || document.hidden) return;
+    T += dt;
+    if (api.face && api.started && b != "face" && T > 6.2) api.set("face");
+    if (b == "face" && !drag) yaw += (0.16 * Math.sin(T * 0.5) - yaw) * (1 - Math.pow(0.2, dt));
+    if (!drag) {
+      yaw += vy + (still ? 0 : b == "face" ? 0 : dt * 0.1 * Math.cos(T * 0.22));
+      vy *= 0.94;
+      pit *= 0.985;
+    }
+    const nx = api.started && window.SV && SV.next(T);
+    if (nx) {
+      api.need(nx);
+      a = b;
+      b = nx;
+      k0 = T;
+    }
+    const sv = b.includes("-") && SV.frame(b, T, dt, still),
+      V = sv ? sv.view : VIEW[b],
+      e = 1 - Math.pow(0.002, dt);
+    v.zoom += (V.zoom * api.scale - v.zoom) * e;
+    v.pitch += (V.pitch - v.pitch) * e;
+    v.cy += (api.cy + V.dy - v.cy) * e;
+    v.cx += (api.cx - v.cx) * e;
+    const k = a == b || still ? 1 : Math.min(1, (T - k0) / (b == "face" ? 1.7 : 1.15));
+    if (k == 1) a = b;
+    let m = { a, b, t: k, wild: sv ? 0.8 : 1 };
+    if (b == "tree" && k == 1 && api.started && !still) {
+      const c = T - Math.max(4.6, k0 + 1.4);
+      if (c > 0) {
+        const u = c % 5.2;
+        m =
+          u < 1.1
+            ? { a: "tree", b: "tree1", t: inv(1 - Math.pow(1 - u / 1.1, 4)), wild: 0 }
+            : u < 3.6
+              ? { a: "tree1", b: "tree2", t: (u - 1.1) / 2.5, wild: 0 }
+              : { a: "tree2", b: "tree", t: (u - 3.6) / 1.6, wild: 0 };
+      }
+    }
+    draw(still && sv ? 40 : T, {
+      ...m,
+      ...(sv && { G: sv.G, O: sv.O, core: sv.core, flash: sv.flash }),
+      ...(sv && sv.over),
+      gather: (sv && sv.gather) || (api.started ? [-0.5, 4.4] : [1e6, 1]),
+      zoom: v.zoom * zm,
+      pitch: v.pitch + pit,
+      yaw: yaw + ((sv && sv.ya) || 0),
+      cy: v.cy,
+      cx: v.cx,
+      fog: a == "face" && b == "face" ? 0 : b == "face" ? 0.33 * (1 - k) : sv ? sv.fog : 0.33,
+    });
+    if (window.SV)
+      SV.glow(
+        cv,
+        sv,
+        dt,
+        T,
+        {
+          a,
+          b,
+          zoom: v.zoom * zm,
+          pitch: v.pitch + pit,
+          yaw: yaw + ((sv && sv.ya) || 0),
+          cy: v.cy,
+        },
+        still,
+      );
+  };
+  const P = new Map();
+  cv.addEventListener("pointerdown", (e) => {
+    P.set(e.pointerId, [e.clientX, e.clientY]);
+    drag = 1;
+    vy = 0;
+    if (P.size == 1) moved = 0;
+  });
+  addEventListener("pointermove", (e) => {
+    const o = P.get(e.pointerId);
+    if (!o) return;
+    const dx = e.clientX - o[0],
+      dy = e.clientY - o[1];
+    if (P.size == 2) {
+      const q = [...P].find((z) => z[0] != e.pointerId)[1],
+        m = Math.hypot(o[0] - q[0], o[1] - q[1]),
+        n = Math.hypot(e.clientX - q[0], e.clientY - q[1]);
+      zm = Math.min(1.2, Math.max(0.34, (zm * m) / (n || 1)));
+      moved = 99;
+    } else {
+      yaw += vy = dx * 0.007;
+      if (api.free) pit = Math.min(0.8, Math.max(-0.6, pit + dy * 0.005));
+      moved += Math.abs(dx) + Math.abs(dy);
+    }
+    P.set(e.pointerId, [e.clientX, e.clientY]);
+  });
+  const up = (e) => {
+    if (!P.delete(e.pointerId)) return;
+    if (!P.size) drag = null;
+    if (e.type == "pointerup" && moved < 8 && api.onTap) api.onTap(e);
+  };
+  addEventListener("pointerup", up);
+  addEventListener("pointercancel", up);
+  return api;
+})();
+{
+  /* Светящиеся цветы: «rose-s» один цветок, «rose-b» букет, «rose-w» цветок в шаре из слов и потом поле цветов. Подключается к Flower из engine.js */
+  /* имя, палитра: тень, сердцевина, середина, край; число цветов в букете; радиус головки */
+  /* новые цветы по роликам Али: раскрытая роза, винная роза, алые розы шапкой, ликорис */
+  const GR = [0.34, 0.47, 0.42];
+  const back = (u) => Math.pow(Math.sin(Math.PI * Math.min(1, u * 0.7 + 0.1)), 0.55);
+  const openRose = (o, M, P) => {
+    for (let i = 0; i < 11; i++) {
+      const l = i / 10,
+        phi = i * 2.4,
+        sp = mix(2.3, 1.05, l),
+        Rt = mix(0.06, 0.42, l),
+        H = mix(0.66, 0.5, l),
+        S = (u, v) => {
+          const r = Rt * (0.5 + 0.5 * Math.sin(u * 1.5708)) * (1 + v * 0.12) + 0.05 * u * u * u * l,
+            y = H * u - 0.02 + 0.035 * Math.sin(v * 5 + i) * u * u,
+            t = phi + v * sp;
+          return [r * Math.cos(t), y, r * Math.sin(t)];
+        };
+      surf(
+        o,
+        S,
+        "v",
+        rng(mix(0.7, 0.3, l), 1, Math.round(mix(3, 7, l))),
+        0.04,
+        (u, v) => grad(P, 0.16 + 0.3 * l + 0.34 * Math.pow(u, 3) - 0.1 * v * v),
+        M,
+        { n: 24, max: 8 },
+      );
+    }
+    for (const [n, L, a, k, w, y, q] of [
+      [5, 0.6, 0.34, 0.55, 0.46, 0.02, 8],
+      [5, 0.86, 0.72, 0.62, 0.58, -0.02, 10],
+      [6, 1.1, 1.02, 0.66, 0.62, -0.06, 11],
+      [6, 1.34, 1.24, 0.72, 0.72, -0.1, 13],
+    ])
+      for (let i = 0; i < n; i++) {
+        const j = rr(-1, 1),
+          phi = ((i + a * 1.7) * 6.2832) / n + j * 0.06,
+          c = (u, v) =>
+            grad(
+              P,
+              0.1 +
+                0.62 * Math.pow(u, 1.25) +
+                (u > 0.92 ? 0.1 : 0) +
+                (Math.abs(v) > 0.92 ? 0.06 : 0) -
+                0.06 * Math.cos(v * 9) * u,
+            );
+        petal(
+          o,
+          M,
+          phi,
+          0.12,
+          y,
+          L * (1 + j * 0.05),
+          a + j * 0.05,
+          k + j * 0.12,
+          w,
+          back,
+          c,
+          q,
+          0.046,
+          0.045,
+          0.24,
+          18,
+        );
+        const S = (u, v) => {
+          const [r, yy, g] = arc(phi, 0.12, y, L * (1 + j * 0.05), a + j * 0.05, k + j * 0.12, u),
+            W2 = w * back(u),
+            z = v * v * W2 * 0.24 + 0.045 * Math.sin(v * 7 + phi * 5) * u * u * u;
+          return [
+            (r - Math.cos(g) * z) * Math.cos(phi) - Math.sin(phi) * v * W2,
+            yy + Math.sin(g) * z,
+            (r - Math.cos(g) * z) * Math.sin(phi) + Math.cos(phi) * v * W2,
+          ];
+        };
+        surf(o, S, "v", [1], 0.04, () => grad(P, 0.93), M, { n: 30, max: 4.2, off: 0 });
+      }
+    return o;
+  };
+  const PN = [
+      [0.3, 0.01, 0.13],
+      [1, 0.08, 0.41],
+      [1, 0.44, 0.68],
+      [1, 0.85, 0.92],
+    ],
+    PW2 = [
+      [0.07, 0, 0.02],
+      [0.4, 0.01, 0.11],
+      [0.86, 0.05, 0.27],
+      [1, 0.4, 0.54],
+    ],
+    RED = [
+      [
+        [0.26, 0, 0.04],
+        [0.82, 0.04, 0.14],
+        [1, 0.24, 0.26],
+        [1, 0.74, 0.7],
+      ],
+      [
+        [0.3, 0.02, 0.03],
+        [0.95, 0.18, 0.12],
+        [1, 0.42, 0.34],
+        [1, 0.82, 0.74],
+      ],
+      [
+        [0.24, 0, 0.09],
+        [0.8, 0.03, 0.26],
+        [1, 0.22, 0.44],
+        [1, 0.72, 0.8],
+      ],
+    ],
+    PL = [
+      [0.3, 0.01, 0.04],
+      [0.92, 0.05, 0.12],
+      [1, 0.3, 0.34],
+      [1, 0.8, 0.82],
+    ];
+  /* ликорис: шесть цветков зонтиком, лепестки закручены назад, длинные тычинки лучами */
+  const lycoris = (o, M) => {
+    for (let q = 0; q < 5; q++) {
+      const f = q * 1.2566 + 0.5,
+        ax = norm([Math.cos(f), 0.34 + 0.3 * (q % 2), Math.sin(f)]),
+        Q = place(
+          ax,
+          1,
+          ax.map((x) => x * 0.16),
+          q * 1.3,
+        ),
+        MM = { s: M.s, v: (x) => M.v(Q.v(x)), p: (x) => M.p(Q.p(x)) };
+      for (let i = 0; i < 6; i++) {
+        const phi = i * 1.0472 + q,
+          j = rr(-1, 1),
+          L = 1.62 + 0.14 * j,
+          k = 3.5 + 0.4 * j,
+          S = (u, v) => {
+            const [r, y, g] = arc(phi, 0.03, 0.06, L, 0.3, k, Math.pow(u, 1.25)),
+              w =
+                0.082 *
+                Math.pow(Math.sin(Math.PI * Math.min(1, u * 0.84 + 0.1)), 0.55) *
+                (1 + 0.16 * Math.sin(u * 23 + i)),
+              z = 0.03 * Math.sin(u * 21 + v * 2 + i * 2);
+            return [
+              (r - Math.cos(g) * z) * Math.cos(phi) - Math.sin(phi) * v * w,
+              y + Math.sin(g) * z,
+              (r - Math.cos(g) * z) * Math.sin(phi) + Math.cos(phi) * v * w,
+            ];
+          };
+        surf(
+          o,
+          S,
+          "u",
+          [-1, -0.33, 0.33, 1],
+          0.034,
+          (u, v) =>
+            grad(
+              PL,
+              0.16 +
+                0.4 * u +
+                0.26 * Math.pow(Math.max(0, Math.sin(u * 7 + i)), 2) +
+                (Math.abs(v) > 0.9 ? 0.16 : 0),
+            ),
+          MM,
+          { n: 34, max: 3 },
+        );
+      }
+    }
+    for (let i = 0; i < 34; i++) {
+      const f = i * 2.4,
+        a = 0.62 + (0.55 * ((i * 7) % 10)) / 10,
+        L = 1.75 + (0.3 * ((i * 3) % 7)) / 7,
+        c = (u) => {
+          const [r, y] = arc(f, 0.06, 0.1, L, a + 0.62, -1.15, u);
+          return [r * Math.cos(f), y, r * Math.sin(f)];
+        };
+      strand(
+        o,
+        c,
+        () => [-Math.sin(f), 0, Math.cos(f)],
+        0.034,
+        (u) => (u > 0.93 ? [1, 0.86, 0.62] : grad(PL, 0.3 + 0.3 * u)),
+        M,
+        { off: 0, n: 20, max: 9 },
+      );
+      const e = c(1);
+      strand(
+        o,
+        (u) => add(e, [-Math.sin(f) * (u - 0.5) * 0.1, 0.02, Math.cos(f) * (u - 0.5) * 0.1]),
+        () => [0, 1, 0.1],
+        0.04,
+        () => [1, 0.88, 0.66],
+        M,
+        { off: 0, max: 4 },
+      );
+    }
+    return o;
+  };
+  FL.open = (M) => openRose([], M, PN);
+  FL.wine = (M) => openRose([], M, PW2);
+  let RI = 0;
+  FL.alye = (M, b = 1) => FL.rose(M, 0.86, RED[RI % 3], 0.95);
+  FL.likoris = (M) => lycoris([], M);
+  /* длинный прямой стебель и листья по три, как у винной розы */
+  const tall = (k, ax, tre) => {
+    const o = FL[k](place(ax, 1, [0, 0, 0]), 1);
+    stem(
+      o,
+      [
+        [0, -0.06, 0],
+        [0.02, -1.4, -0.05],
+        [-0.05, -2.8, -0.1],
+        [-0.02, -4.4, -0.1],
+      ],
+      tre ? 0.06 : 0.07,
+      tre ? 7 : 9,
+      0.044,
+      GR,
+    );
+    if (tre)
+      for (const [y, s] of [
+        [-1.35, -1],
+        [-1.62, 1],
+        [-2.15, 1],
+        [-2.45, -1],
+      ]) {
+        const b = [0.01, y, -0.03],
+          e = [s * 0.42, y + 0.16, 0.12];
+        strand(
+          o,
+          (u) => mv(b, e, u),
+          () => [0, 1, 0],
+          0.04,
+          () => GR,
+          null,
+          { off: 0 },
+        );
+        leaf(o, e, [s * 0.9, 0.35, 0.3], 0.62, 0.034);
+        leaf(o, mv(b, e, 0.72), [s * 0.45, 1, 0.25], 0.5, 0.034);
+        leaf(o, mv(b, e, 0.72), [s * 0.65, -0.7, 0.45], 0.5, 0.034);
+      }
+    return o;
+  };
+  const K = {
+    open: ["Роза раскрытая", PN, 7, 1.42],
+    wine: ["Роза винная", PW2, 7, 1.42],
+    alye: ["Алые розы", RED[0], 19, 1.1],
+    likoris: ["Ликорис", PL, 7, 1.34],
+    rose: [
+      "Роза",
+      [
+        [0.34, 0.01, 0.15],
+        [1, 0.09, 0.42],
+        [1, 0.46, 0.69],
+        [1, 0.84, 0.91],
+      ],
+      7,
+      1.18,
+    ],
+    peony: [
+      "Пион",
+      [
+        [0.34, 0.02, 0.24],
+        [0.98, 0.16, 0.6],
+        [1, 0.54, 0.84],
+        [1, 0.88, 0.97],
+      ],
+      7,
+      1.3,
+    ],
+    tulip: [
+      "Тюльпан",
+      [
+        [0.4, 0.03, 0.06],
+        [1, 0.2, 0.24],
+        [1, 0.5, 0.46],
+        [1, 0.87, 0.82],
+      ],
+      11,
+      0.95,
+    ],
+    mum: [
+      "Хризантема",
+      [
+        [0.24, 0.03, 0.36],
+        [0.8, 0.2, 0.95],
+        [0.92, 0.55, 1],
+        [0.99, 0.88, 1],
+      ],
+      7,
+      1.42,
+    ],
+    lily: [
+      "Лилия",
+      [
+        [0.45, 0.06, 0.22],
+        [1, 0.28, 0.55],
+        [1, 0.74, 0.86],
+        [1, 0.97, 0.99],
+      ],
+      7,
+      1.52,
+    ],
+    sun: [
+      "Подсолнух",
+      [
+        [0.36, 0.12, 0.03],
+        [1, 0.42, 0.05],
+        [1, 0.66, 0.2],
+        [1, 0.9, 0.62],
+      ],
+      7,
+      1.42,
+    ],
+    daisy: [
+      "Ромашка",
+      [
+        [0.42, 0.3, 0.4],
+        [0.86, 0.66, 0.8],
+        [1, 0.9, 0.96],
+        [1, 1, 1],
+      ],
+      11,
+      1.34,
+    ],
+    sakura: [
+      "Сакура",
+      [
+        [0.5, 0.1, 0.26],
+        [1, 0.38, 0.62],
+        [1, 0.68, 0.82],
+        [1, 0.92, 0.96],
+      ],
+      9,
+      1.15,
+    ],
+    orchid: [
+      "Орхидея",
+      [
+        [0.3, 0.02, 0.32],
+        [0.92, 0.14, 0.74],
+        [1, 0.52, 0.88],
+        [1, 0.88, 0.98],
+      ],
+      9,
+      1.12,
+    ],
+    hydra: [
+      "Гортензия",
+      [
+        [0.08, 0.08, 0.42],
+        [0.3, 0.34, 1],
+        [0.56, 0.62, 1],
+        [0.88, 0.92, 1],
+      ],
+      7,
+      1.12,
+    ],
+    lotus: [
+      "Лотос",
+      [
+        [0.44, 0.05, 0.24],
+        [1, 0.26, 0.56],
+        [1, 0.64, 0.78],
+        [1, 0.93, 0.93],
+      ],
+      7,
+      1.42,
+    ],
+    poppy: [
+      "Мак",
+      [
+        [0.36, 0.01, 0.04],
+        [1, 0.08, 0.16],
+        [1, 0.36, 0.38],
+        [1, 0.8, 0.74],
+      ],
+      9,
+      1.3,
+    ],
+  };
+  const GLOW = {
+      wine: 0.8,
+      alye: 0.62,
+      likoris: 0.95,
+      mum: 0.42,
+      lily: 0.48,
+      daisy: 0.4,
+      sakura: 0.62,
+      lotus: 0.66,
+      hydra: 0.8,
+      peony: 0.85,
+    },
+    SH0 = { mum: 0.7, lily: 0.84, daisy: 0.92, lotus: 0.9, sakura: 0.9, hydra: 0.88 };
+  const RAW = { open: 1, wine: 1, alye: 1, likoris: 1 },
+    CRE = [
+      [0.3, 0.25, 0.27],
+      [0.66, 0.58, 0.58],
+      [0.98, 0.92, 0.89],
+    ];
+  const id = { s: 1, v: (p) => p, p: (p) => p },
+    isLeaf = (c) => c[1] >= c[0] * 0.98 && c[1] > c[2] * 1.03,
+    yel = (c) => c[0] > 0.7 && c[2] < c[1] * 0.72 && (c[1] > 0.68 || (c[1] > 0.42 && c[2] < 0.2)),
+    lum = (c) => c[0] * 0.35 + c[1] * 0.5 + c[2] * 0.15;
+  /* головка цветка в своих осях, перекрашенная: от насыщенной сердцевины к почти белому краю */
+  const cache = {};
+  const paint = (k, l, rad) => {
+    if (RAW[k]) {
+      for (const w of l)
+        if (isLeaf(w.c)) {
+          const m = lum(w.c) * (k == "wine" ? 1.25 : 1.5);
+          w.c = GR.map((x) => x * Math.min(1.2, m));
+        } else w.c = w.c.map((x) => Math.min(1, x * (0.88 + 0.24 * R())));
+      return l;
+    }
+    const P = K[k][1],
+      own = l.filter((w) => !isLeaf(w.c) && !(yel(w.c) && k != "sun" && k != "tulip")),
+      L = own.map((w) => lum(w.c)).sort((a, b) => a - b),
+      lo = L[(L.length * 0.04) | 0] || 0,
+      hi = L[(L.length * 0.97) | 0] || 1;
+    for (const w of l) {
+      if (isLeaf(w.c)) {
+        const m = lum(w.c) * 1.5;
+        w.c = GR.map((x) => x * Math.min(1.25, m));
+        continue;
+      }
+      if (k != "sun" && k != "tulip" && yel(w.c)) {
+        w.c = [1, 0.78, 0.42];
+        continue;
+      }
+      const e = Math.min(1, Math.max(0, (lum(w.c) - lo) / (hi - lo || 1))),
+        t = Math.min(1, 0.1 + (rad ? 0.3 * Math.min(1, rad(w)) : 0.16) + 0.6 * e) * (SH0[k] || 1);
+      if (k == "sun" && w.c[0] < 0.5 && w.c[1] < 0.2) {
+        w.c = [0.52, 0.2, 0.07];
+        continue;
+      }
+      w.c = grad(P, t).map((x) => Math.min(1, x * (0.9 + 0.22 * R())));
+    }
+    return l;
+  };
+  const head = (k, dn) => {
+    const key = k + dn + (k == "alye" ? RI % 3 : "");
+    if (cache[key]) return cache[key];
+    DN = dn;
+    let o = [];
+    if (k == "orchid") orch(o, id);
+    else if (k == "sakura")
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.2566,
+          r = i ? 0.62 : 0,
+          d = norm([Math.cos(a) * r, 0.85, Math.sin(a) * r]);
+        bloom5(o, place(d, 0.7, [Math.cos(a) * r, 0.34 - r * 0.42, Math.sin(a) * r], a));
+      }
+    else o = FL[k](id, 1);
+    DN = 1;
+    const Rr = K[k][3];
+    return (cache[key] = paint(k, o, (w) => Math.hypot(w.p[0], w.p[2]) / Rr));
+  };
+  /* немного воздуха: слова не по линейке */
+  const loose = (w, a) => {
+    const B = cross(w.N, w.T),
+      n = (R() - 0.5) * a;
+    return {
+      ...w,
+      p: add(add(w.p, w.N, (R() - 0.5) * w.h * 1.6 * a), B, (R() - 0.5) * w.h * 1.5 * a),
+      T: norm(add(w.T, B, n * 0.34)),
+    };
+  };
+  const put = (o, l, M, g) => {
+    for (const w of l)
+      o.push(loose({ ...w, p: M.p(w.p), T: M.v(w.T), N: M.v(w.N), h: w.h * M.s, g }, 1));
+  };
+  /* летящие лепестки: у каждого свой номер, двигаются целиком */
+  const NP = 12,
+    petals = (o, k) => {
+      const P = K[k][1];
+      for (let i = 0; i < NP; i++) {
+        const s = [0.17, 0.12, 0.21, 0.14][i % 4],
+          S = (u, v) => [
+            (u - 0.5) * s * 1.5,
+            v * s * 0.62 * Math.sin(Math.PI * (0.12 + 0.8 * u)),
+            (u - 0.5) ** 2 * s * 1.6 + v * v * s * 0.3,
+          ],
+          n = o.length;
+        surf(
+          o,
+          S,
+          "u",
+          rng(-0.9, 0.9, s > 0.15 ? 5 : 4),
+          s * 0.27,
+          (u) => grad(P, 0.38 + 0.55 * u),
+          null,
+          { n: 8, max: 4 },
+        );
+        for (let j = n; j < o.length; j++) o[j].g = 24 + i;
+      }
+    };
+  const one = (k) =>
+    k == "open"
+      ? plant("open", norm([0, 0.86, 0.51]))
+      : k == "wine"
+        ? tall("wine", norm([0, 1, 0.36]), 1)
+        : k == "alye"
+          ? plant("alye")
+          : k == "likoris"
+            ? tall("likoris", norm([0, 1, 0.2]))
+            : KIND[k]();
+  Object.assign(VIEW, {
+    open: { zoom: 0.98, pitch: 0.24, dy: 0 },
+    wine: { zoom: 1.16, pitch: 0.2, dy: 0.06 },
+    alye: { zoom: 0.96, pitch: 0.26, dy: 0 },
+    likoris: { zoom: 1.22, pitch: 0.1, dy: -0.06 },
+  });
+  const single0 = (k) => paint(k, one(k), null).map((w) => loose(w, 0.8)),
+    single = (k) => {
+      RI = 0;
+      const o = paint(k, one(k), null).map((w) => loose(w, 0.8));
+      petals(o, k);
+      return o;
+    };
+  /* букет */
+  const SLOT = {},
+    LAY = {
+      19: [
+        [0, 0.92, 0.02, 1.0],
+        [0.57, 0.65, 0.32, 1.0],
+        [0.0, 0.6, 0.62, 1.0],
+        [-0.57, 0.65, 0.32, 1.0],
+        [-0.57, 0.75, -0.28, 1.0],
+        [-0.0, 0.8, -0.58, 1.0],
+        [0.57, 0.75, -0.28, 1.0],
+        [1.1, 0.13, 0.25, 0.98],
+        [0.81, -0.06, 0.69, 0.98],
+        [0.3, -0.17, 0.95, 0.98],
+        [-0.29, -0.17, 0.95, 0.98],
+        [-0.8, -0.06, 0.69, 0.98],
+        [-1.1, 0.13, 0.26, 0.98],
+        [-1.1, 0.24, -0.25, 0.98],
+        [-0.81, 0.24, -0.69, 0.98],
+        [-0.3, 0.24, -0.95, 0.98],
+        [0.29, 0.24, -0.95, 0.98],
+        [0.8, 0.24, -0.69, 0.98],
+        [1.1, 0.24, -0.26, 0.98],
+      ],
+      7: [
+        [0, 0.38, 0.72, 1.16],
+        [-0.66, 0.8, 0.22, 0.94],
+        [0.68, 0.76, 0.22, 0.94],
+        [-0.92, 0.18, 0.34, 0.9],
+        [0.92, 0.14, 0.36, 0.9],
+        [0.02, 1.16, -0.05, 0.9],
+        [0.02, -0.26, 0.72, 0.92],
+      ],
+      9: [
+        [0, 0.4, 0.74, 1.0],
+        [-0.62, 0.72, 0.34, 0.86],
+        [0.64, 0.7, 0.34, 0.86],
+        [-0.92, 0.18, 0.32, 0.8],
+        [0.94, 0.14, 0.32, 0.8],
+        [-0.34, 1.18, -0.02, 0.8],
+        [0.36, 1.16, -0.02, 0.8],
+        [-0.42, -0.24, 0.7, 0.8],
+        [0.42, -0.26, 0.7, 0.8],
+      ],
+      11: [
+        [0, 0.42, 0.76, 0.94],
+        [-0.56, 0.62, 0.46, 0.8],
+        [0.56, 0.6, 0.46, 0.8],
+        [-0.98, 0.34, 0.18, 0.74],
+        [0.98, 0.3, 0.18, 0.74],
+        [-0.62, 1.12, 0.02, 0.76],
+        [0.62, 1.1, 0.02, 0.76],
+        [0, 1.3, -0.02, 0.76],
+        [-0.72, -0.14, 0.52, 0.74],
+        [0.72, -0.16, 0.52, 0.74],
+        [0, -0.24, 0.8, 0.78],
+      ],
+    };
+  const NK = -1.42;
+  const bouquetOf = (k) => {
+    const o = [],
+      n = K[k][2],
+      al = k == "alye",
+      lay = LAY[n],
+      base = head(k, 1).length,
+      want = Math.min(1250, (al ? 9900 : 8600) / n),
+      dn = Math.min(2.1, Math.max(0.8, Math.sqrt(base / want))),
+      C = [];
+    let H = head(k, dn);
+    lay.forEach(([x, y, z, s], i) => {
+      if (al) {
+        RI = i * 5 + (i > 6 ? 1 : 0);
+        H = head(k, dn);
+      }
+      const up = k == "tulip",
+        ax = norm(
+          al
+            ? [x * 0.95, y * 0.75 + 0.25, z * 0.95 + 0.42]
+            : up
+              ? [x * 0.55, 1.25, 0.42]
+              : [x * 0.62, 0.8 + y * 0.12, 0.78 + (i ? 0 : 0.08)],
+        ),
+        c = [x, up ? y - 0.25 : y, z],
+        M = place(
+          ax,
+          ((s * (al ? 0.56 : 0.66)) / K[k][3]) *
+            ({
+              open: 1.22,
+              wine: 1.22,
+              likoris: 1.1,
+              alye: 1.12,
+              hydra: 0.98,
+              tulip: 1.02,
+              peony: 1.34,
+              lotus: 1.26,
+              lily: 1.3,
+              mum: 1.18,
+              sakura: 1.16,
+            }[k] || 1.12),
+          c,
+          x * 3 + i,
+        );
+      C[i + 1] = c;
+      put(o, H, M, i + 1);
+      const a = o.length;
+      stem(
+        o,
+        [add(c, ax, -0.12), add(c, ax, -0.6), [x * 0.28, -0.85, z * 0.3], [0, NK, 0]],
+        0.028,
+        2,
+        0.042,
+        GR,
+      );
+      for (let j = a; j < o.length; j++) o[j].g = 21;
+    });
+    /* круглые листики по краю */
+    for (let i = 0; i < 30; i++) {
+      const a = (i / 30) * 6.283 + 0.1,
+        up = Math.sin(a),
+        r = 1.2 + 0.12 * (i % 3),
+        c = [Math.cos(a) * r * 1.02, 0.42 + up * r * 0.98, -0.22 + 0.1 * (i % 2)],
+        s = 0.115 + 0.03 * (i % 3),
+        X = norm([1, 0.2 * Math.cos(i * 2), 0.4 * Math.sin(i)]),
+        Y = norm([-0.2, 1, 0.3 * Math.cos(i)]);
+      if (up < -0.72 || al) continue;
+      for (let q = 0.24; q <= 1; q += 0.25) {
+        const f = 0.8 + 0.35 * q;
+        strand(
+          o,
+          (t) => add(add(c, X, s * q * Math.cos(t * 6.283)), Y, s * q * Math.sin(t * 6.283)),
+          (t) =>
+            add(
+              X.map((z) => z * Math.cos(t * 6.283)),
+              Y,
+              Math.sin(t * 6.283),
+            ),
+          0.03,
+          () => GR.map((z) => z * f * 0.86),
+          null,
+          { off: 0, n: 16, max: 3.2 },
+        );
+      }
+      for (let j = o.length - 1; j >= 0 && o[j].g === undefined; j--) o[j].g = 21;
+    }
+    /* обёртка: редкие кремовые слова, книзу плотнее */
+    const wr = (a, u) => {
+        const f = Math.max(0, Math.sin(a)),
+          r =
+            0.15 +
+            1.22 * Math.pow(u, 1.02) * (1 + (0.05 + 0.03 * Math.sin(a * 5)) * Math.sin(a * 11) * u);
+        return [
+          r * Math.cos(a),
+          NK + (1.86 - 0.92 * f * f + 0.05 * Math.sin(a * 11)) * u - 0.1 * u * u * u * f,
+          r * Math.sin(a) * 0.84,
+        ];
+      },
+      n0 = o.length;
+    const NW = al ? 120 : 78;
+    for (let i = 0; i < NW; i++) {
+      const a = (i / NW) * 6.283,
+        l = [];
+      strand(
+        l,
+        (u) => wr(a, u),
+        () => [-Math.sin(a), 0, Math.cos(a)],
+        0.046,
+        (u) => grad(CRE, 0.34 + 0.3 * (1 - u) + (u > 0.93 ? 0.42 : 0) + 0.16 * Math.sin(a * 11)),
+        null,
+        { off: R() * 0.05, n: 18, max: 5 },
+      );
+      l.forEach((w, j) => {
+        const u = j / l.length;
+        if (R() < 1.02 - u * (al ? 0.16 : 0.58))
+          o.push({
+            ...loose(w, 1.6),
+            p: add(w.p, [-Math.sin(a), 0, Math.cos(a)], (R() - 0.5) * 0.1 * u),
+          });
+      });
+    }
+    for (const f of [1]) {
+      const n = o.length;
+      strand(
+        o,
+        (t) => wr(t * 6.283, f),
+        () => [0, 1, 0],
+        0.044,
+        () => [0.98, 0.92, 0.89],
+        null,
+        { off: 0, n: 180, max: 5 },
+      );
+      for (let j = o.length - 1; j >= n; j--) if (o[j].p[2] < -0.25 || R() < 0.18) o.splice(j, 1);
+    }
+    for (let i = 0; i < 40; i++) {
+      const a = (i / 40) * 6.283;
+      strand(
+        o,
+        (u) => {
+          const r = 0.15 + 0.24 * Math.pow(u, 1.2) * (1 + 0.1 * Math.sin(a * 7));
+          return [r * Math.cos(a), NK - 1.02 * u, r * Math.sin(a)];
+        },
+        () => [-Math.sin(a), 0, Math.cos(a)],
+        0.04,
+        (u) => grad(CRE, 0.42 - 0.22 * u + 0.12 * Math.sin(a * 7)),
+        null,
+        { off: R() * 0.05, n: 10, max: 5 },
+      );
+    }
+    for (let j = n0; j < o.length; j++) o[j].g = 22;
+    /* атласный бант с длинными лентами */
+    const n1 = o.length,
+      sat = (u, v) => grad(CRE, 0.62 + 0.4 * Math.sin(u * 7 + v * 2.2));
+    for (const s of [-1, 1]) {
+      const L = (u, v) => {
+        const a = u * 6.283;
+        const m = 1 + v * 0.27;
+        return [
+          s * (0.06 + 0.36 * (1 - Math.cos(a)) * m),
+          NK + 0.03 + 0.23 * Math.sin(a) * m + 0.05 * (1 - Math.cos(a)),
+          0.3 + 0.1 * Math.sin(a / 2) - v * 0.05,
+        ];
+      };
+      surf(o, L, "u", rng(-1, 1, 8), 0.036, sat, null, { n: 34, max: 7 });
+      const Q = (u, v) => [
+        s * (0.05 + 0.4 * Math.pow(u, 0.8) + 0.05 * Math.sin(u * 5)) + v * 0.095,
+        NK - 0.04 - 1.3 * u,
+        0.27 + 0.05 * Math.sin(u * 6 + s),
+      ];
+      surf(o, Q, "u", rng(-1, 1, 6), 0.038, (u, v) => sat(u * 0.9, v), null, { n: 24, max: 7 });
+    }
+    for (let y = -0.1; y < 0.11; y += 0.034)
+      strand(
+        o,
+        (t) => [
+          (0.15 - y * y * 4) * Math.cos(t * 6.283),
+          NK + y,
+          0.2 + (0.13 - y * y * 4) * Math.sin(t * 6.283),
+        ],
+        () => [0, 1, 0],
+        0.036,
+        () => [1, 0.95, 0.92],
+        null,
+        { off: 0, n: 16, max: 4 },
+      );
+    for (let j = n1; j < o.length; j++) o[j].g = 23;
+    petals(o, k);
+    SLOT[k] = C;
+    return o;
+  };
+  /* шар из крупных слов вокруг цветка, потом поле таких же цветов */
+  const FIELD = [],
+    SPH = [0, -0.12, 0];
+  for (let i = 0; i < 20; i++) {
+    const r = i / 19,
+      z = mix(-2.6, 0.55, r),
+      w = mix(2.7, 1.75, r),
+      x = w * (((i * 0.61803 + 0.2) % 1) * 2 - 1),
+      near = Math.abs(x) < 0.42 && z > -1.2;
+    FIELD.push([
+      near ? x + (x < 0 ? -0.75 : 0.75) : x,
+      mix(-0.72, -2.05, Math.pow(r, 0.9)) + 0.1 * Math.sin(i * 2.1),
+      z,
+      0.46 + 0.05 * (i % 3),
+    ]);
+  }
+  const wordsOf = (k) => {
+    const o = [];
+    RI = 0;
+    single0(k).forEach((w) => o.push(w));
+    const base = head(k, 1).length,
+      dn = Math.min(3.4, Math.max(1.2, Math.sqrt(base / (k == "likoris" ? 470 : 400))));
+    FIELD.forEach(([x, y, z, s], i) => {
+      if (k == "alye") RI = i;
+      if (k == "likoris" && i % 2) return;
+      const a = o.length;
+      put(
+        o,
+        head(k, dn),
+        place(norm([0.25 * Math.sin(i * 3), 1, 0.42]), (s / K[k][3]) * 1.25, [x, y, z], i),
+        i + 1,
+      );
+      for (let j = a; j < o.length; j++) o[j].g = i + 1;
+    });
+    const Rs = 1.78;
+    for (let r = 0; r < 8; r++) {
+      const la = -1.15 + (2.3 * (r + 0.5)) / 8,
+        y = Rs * Math.sin(la),
+        q = Rs * Math.cos(la),
+        n = o.length;
+      let a = r * 1.3;
+      const end = a + 6.28;
+      while (1) {
+        const f = pick(6.5),
+          h = 0.215,
+          w = h * f.as,
+          da = w / q + 0.1;
+        if (a + da > end + 0.08) break;
+        const m = Math.max(1, Math.round(1)),
+          t = a + da / 2;
+        o.push({
+          p: [SPH[0] + q * Math.sin(t), SPH[1] + y, SPH[2] + q * Math.cos(t)],
+          T: [Math.cos(t), 0, -Math.sin(t)],
+          N: norm([Math.sin(t) * Math.cos(la), Math.sin(la), Math.cos(t) * Math.cos(la)]),
+          c: ((z) => [0.6 * z, 0.7 * z, 0.71 * z])(rr(0.82, 1.1)),
+          h,
+          f,
+          g: 36 + (r % 3),
+        });
+        a += da;
+      }
+    }
+    return o;
+  };
+  const make = (n) => {
+    const [k, m] = n.split("-");
+    seed = [...(m + ":" + k)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7) >>> 1 || 11;
+    ph = SETS.love;
+    few = SETS.few;
+    let l;
+    if (m == "b") l = bouquetOf(k);
+    else if (m == "w") {
+      DN = DNS[k] || 0.85;
+      l = wordsOf(k);
+    } else {
+      DN =
+        {
+          open: 0.92,
+          wine: 0.92,
+          alye: 0.72,
+          rose: 0.7,
+          tulip: 0.72,
+          lily: 0.8,
+          sun: 0.8,
+          daisy: 0.8,
+          peony: 0.8,
+          lotus: 0.85,
+        }[k] ||
+        DNS[k] ||
+        1;
+      l = single(k);
+    }
+    DN = 1;
+    return l;
+  };
+  const G = new Float32Array(160),
+    O = new Float32Array(160),
+    PH0 = [...Array(NP)].map((_, i) => ({
+      x: Math.cos(i * 2.4) * (1.0 + (0.55 * ((i * 7) % 5)) / 4),
+      z: Math.sin(i * 2.4) * 1.1 + 0.3,
+      s: 0.1 + 0.035 * (i % 4),
+      p: i * 0.61,
+      r: 0.5 + 0.13 * (i % 5),
+    }));
+  const E = (x, d) => {
+      x = Math.min(1, Math.max(0, x / d));
+      return 1 - Math.pow(1 - x, 3);
+    },
+    spring = (x, d) => {
+      x = Math.min(1, Math.max(0, x / d));
+      return x ? 1 - Math.pow(1 - x, 3) * Math.cos(x * 4.2) : 0;
+    };
+  const gap = (k) => (k == "alye" ? 1.7 : 5.4) / (K[k][2] - 1),
+    fin = (k) => 1.7 + gap(k) * (K[k][2] - 1) + 0.7;
+  let tb = -99,
+    gT = null,
+    gL = 2.6,
+    nx = null,
+    tn = 0,
+    fl = 0,
+    rung = false,
+    on = 0,
+    DOM;
+  const slots = (k, m, t, T, still) => {
+    G.fill(0);
+    O.fill(0);
+    G[3] = 1;
+    const C = SLOT[k] || [];
+    if (m == "b") {
+      for (let i = 1; i < 21; i++) {
+        const c = C[i] || [0, 0, 0];
+        G.set([...c, i == 1 ? 1 : spring(t - 1.7 - gap(k) * (i - 2), 1.15)], i * 4);
+      }
+      G.set([0, NK, 0, E(t - 0.35, 1.2)], 84);
+      G.set([0, NK, 0, E(t - 0.1, 1.1)], 88);
+      G.set([0, NK, 0.2, spring(t - 1, 0.9)], 92);
+    }
+    if (m == "w") {
+      FIELD.forEach((c, i) =>
+        G.set([c[0], c[1], c[2], spring(t - 7.9 - 0.14 * ((i * 7) % 20), 1.3)], (i + 1) * 4),
+      );
+      const g = E(t, 1.9) + (t > 7.4 ? 0.95 * Math.pow(Math.min(1, (t - 7.4) / 1.1), 1.6) : 0);
+      for (let r = 0; r < 3; r++) {
+        G.set([...SPH, still ? 1 : g], (36 + r) * 4);
+        O[(36 + r) * 4 + 3] = T * [0.2, -0.15, 0.26][r] + r;
+      }
+    }
+    PH0.forEach((p, i) => {
+      const y = 2.3 - ((T * p.s * 2.2 + p.p) % 1) * 4.9;
+      G.set([0, 0, 0, k == "alye" || k == "likoris" ? 0 : 1], (24 + i) * 4);
+      O.set(
+        [
+          p.x + 0.22 * Math.sin(T * 0.7 + i * 2),
+          y,
+          p.z + 0.15 * Math.cos(T * 0.5 + i),
+          T * p.r + i * 2,
+        ],
+        (24 + i) * 4,
+      );
+    });
+  };
+  /* мягкое свечение поверх цветка, звёзды у алых роз, кольцо света */
+  const dom = (cv) => {
+    const p = cv.parentElement,
+      w = document.createElement("div");
+    w.id = "sv";
+    cv.after(w);
+    const st = document.createElement("style");
+    st.textContent =
+      '#sv,#sv canvas,#sv i{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#sv{mix-blend-mode:screen;overflow:hidden}#sv .g{filter:blur(11px) brightness(1.55) saturate(1.45);mix-blend-mode:screen}#sv .a{background:radial-gradient(ellipse 62% 42% at 50% 38%,rgba(var(--gl,255,30,112),.30),rgba(var(--gl,255,30,112),.09) 55%,transparent);mix-blend-mode:screen}#sv .r{inset:auto;left:50%;top:38%;width:46vmin;height:46vmin;max-width:220px;max-height:220px;translate:-50% -50%;border-radius:50%;border:5px solid rgb(var(--gl));box-shadow:0 0 34px rgb(var(--gl)),inset 0 0 34px rgb(var(--gl));opacity:0}#svt,#svl{position:absolute;pointer-events:none;opacity:0;transition:opacity .6s}#svt{left:0;top:0;transform-origin:9px 9px}#svt.on,#svl.on{opacity:1}#svt div{min-width:78px;padding:9px 13px 10px 24px;border-radius:7px;background:#150a10;border:1.4px solid #f3e4e0;font:400 23px/1.15 var(--nf,Love);white-space:nowrap;text-align:center}#svt::before{content:"";position:absolute;left:8px;top:7px;width:7px;height:7px;border:1.4px solid #f3e4e0;border-radius:50%;background:#000}#svl{inset:0;width:100%;height:100%}#sv .r.go{animation:svr 1.5s ease-out}@keyframes svr{from{opacity:.95;scale:.1}to{opacity:0;scale:2.6}}';
+    document.head.append(st);
+    const m = (t, c) => {
+        const e = document.createElement(t);
+        e.className = c;
+        w.append(e);
+        return e;
+      },
+      D = { w, a: m("i", "a"), g: m("canvas", "g"), s: m("canvas", "s"), r: m("i", "r") };
+    D.x = D.g.getContext("2d");
+    D.c = D.s.getContext("2d");
+    w.insertAdjacentHTML(
+      "afterend",
+      '<svg id="svl" aria-hidden="true"><path fill="none" stroke="#f3e4e0" stroke-width="1.3"/></svg><div id="svt" aria-hidden="true"><div></div></div>',
+    );
+    D.t = document.getElementById("svt");
+    D.l = document.getElementById("svl");
+    return D;
+  };
+  const proj = (p, s, w, h) => {
+    const f = 1 / Math.tan(0.33),
+      asp = w / h,
+      D = Math.max((1.66 * f) / asp, 2.75 * f) * s.zoom,
+      cy = Math.cos(s.yaw),
+      sy = Math.sin(s.yaw),
+      cx = Math.cos(s.pitch),
+      sx = Math.sin(s.pitch),
+      x = cy * p[0] + sy * p[2],
+      y = sx * sy * p[0] + cx * p[1] - sx * cy * p[2] + (s.cy * D) / f,
+      z = -cx * sy * p[0] + sx * p[1] + cx * cy * p[2] - D;
+    return [(((x * f) / asp / -z) * 0.5 + 0.5) * w, (0.5 - ((y * f) / -z) * 0.5) * h];
+  };
+  const STAR = [...Array(95)].map((_, i) => [
+      (i * 0.61803) % 1,
+      (i * 0.75488 + 0.13) % 1,
+      0.4 + ((i * 7) % 10) / 10,
+      i * 1.7,
+    ]),
+    spark = (c, x, y, r, al) => {
+      c.globalAlpha = al;
+      c.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = i * 0.7854,
+          q = i % 2 ? r * 0.1 : r * (i % 4 ? 0.8 : 1.15);
+        c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q);
+      }
+      c.closePath();
+      c.fill();
+      c.beginPath();
+      c.arc(x, y, r * 0.17, 0, 6.3);
+      c.fill();
+    };
+  const LRU = [];
+  let stA = 0;
+  const stars = (s, W0, H0, d, T, still, show) => {
+    const st = DOM.s,
+      c = DOM.c;
+    stA += ((show ? 1 : 0) - stA) * 0.06;
+    st.hidden = stA < 0.02;
+    if (st.hidden) return;
+    const w = Math.round(W0 * d),
+      h = Math.round(H0 * d);
+    if (st.width != w || st.height != h) {
+      st.width = w;
+      st.height = h;
+    }
+    c.clearRect(0, 0, w, h);
+    c.fillStyle = "#fff8f2";
+    const X0 = W0 / 2,
+      Y0 = H0 * (0.5 - s.cy / 2 + 0.02),
+      rx = Math.min(W0 * 0.43, H0 * 0.27),
+      ry = H0 * 0.29;
+    for (const [x, y, r, p] of STAR) {
+      const X = x * W0,
+        Y = y * H0 * 0.92,
+        ins = ((X - X0) / rx) ** 2 + ((Y - Y0) / ry) ** 2 < 1;
+      if (ins) continue;
+      const tw = still ? 0.7 : 0.45 + 0.55 * Math.sin(T * (0.8 + r) + p);
+      spark(
+        c,
+        X * d,
+        Y * d,
+        (r > 1.2 ? 7 : r > 0.8 ? 3.4 : 1.7) * d * (0.8 + 0.3 * tw),
+        stA * Math.max(0.06, tw) * 0.85,
+      );
+    }
+    if (s.b == "alye-b" && T - tb > 1.6)
+      for (let i = 0; i < 11; i++) {
+        const a = 0.35 + i * 0.24 + 0.1 * Math.sin(i * 5),
+          u = 0.3 + (0.62 * ((i * 5) % 11)) / 11,
+          r = 0.15 + 1.22 * u,
+          z = proj(
+            [
+              r * Math.cos(a),
+              NK + (1.86 - 0.92 * Math.sin(a) ** 2) * u,
+              r * Math.sin(a) * 0.84 + 0.03,
+            ],
+            s,
+            W0,
+            H0,
+          ),
+          tw = Math.max(0, Math.sin(T * 1.7 + i * 2.3));
+        spark(c, z[0] * d, z[1] * d, 9 * d * (0.5 + tw), stA * tw);
+      }
+  };
+  /* бирка с именем на ленте букета */
+  const tag = (s, W0, H0, T) => {
+    const g = DOM.t,
+      yes = !!(
+        SV.tag &&
+        ((s.b.endsWith("-b") && SV.tag != "\u2665\ufe0e" && T - tb > 1.9) ||
+          (/^(slova|kod|lilii)-r$/.test(s.b) &&
+            T - tb > (s.b[0] == "s" ? 10.4 : s.b[0] == "k" ? 11.6 : 11))) &&
+        Math.cos(s.yaw) > 0.25
+      );
+    g.classList.toggle("on", yes);
+    DOM.l.classList.toggle("on", yes);
+    if (!yes) return;
+    if (g.firstChild.textContent != SV.tag) g.firstChild.textContent = SV.tag;
+    const A = proj([0.06, NK - 0.05, 0.36], s, W0, H0),
+      Q = proj([0.6, NK - 0.4, 0.42], s, W0, H0),
+      z = (Math.max(0.6, Math.min(1.5, W0 / 430)) / s.zoom) * 1.12,
+      x = Math.min(Q[0], W0 - g.offsetWidth * z - 6);
+    g.style.transform = `translate(${x}px,${Q[1]}px) rotate(${17 + 2.5 * Math.sin(T * 1.1)}deg) scale(${z})`;
+    DOM.l.firstChild.setAttribute(
+      "d",
+      `M${A[0]} ${A[1]}Q${(A[0] + x) / 2 + 2} ${(A[1] + Q[1]) / 2 + 7} ${x + 9 * z} ${Q[1] + 9 * z}`,
+    );
+  };
+  /* сцены из роликов: собираются на глазах. Живут внутри svet.js, свои имена спрятаны в SC */
+  const SC = (() => {
+    const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
+      sm = (a, b, x) => {
+        x = cl((x - a) / (b - a));
+        return x * x * (3 - 2 * x);
+      },
+      ease = (x) => {
+        x = cl(x);
+        return x * x * x * (x * (6 * x - 15) + 10);
+      };
+    const nid = { s: 1, v: (p) => p, p: (p) => p },
+      NF = {
+        amaryllis(P) {
+          const o = [];
+          for (let i = 0; i < 6; i++) {
+            const n = i % 2,
+              phi = i * 1.0472;
+            petal(
+              o,
+              nid,
+              phi,
+              0.05,
+              n ? 0.03 : -0.03,
+              n ? 1.32 : 1.42,
+              0.42,
+              1.05,
+              n ? 0.36 : 0.47,
+              point2,
+              (u, v) => {
+                const m = Math.exp(-v * v * 26) * (1 - u * 0.75);
+                return mv(
+                  grad(
+                    P,
+                    0.18 + 0.62 * u + (Math.abs(v) > 0.88 ? 0.3 : 0) + 0.1 * Math.cos(v * 22),
+                  ),
+                  [1, 0.96, 0.9],
+                  Math.min(1, m * 1.1),
+                );
+              },
+              n ? 13 : 16,
+              0.05,
+              0.05,
+              0.25,
+              20,
+            );
+          }
+          for (let i = 0; i < 6; i++) {
+            const phi = i * 1.0472 + 0.4,
+              c = (u) => {
+                const [r, y] = arc(phi, 0.02, 0, 1.25, 0.1, 0.55, u);
+                return [r * Math.cos(phi), y, r * Math.sin(phi)];
+              };
+            for (let k = 0; k < 2; k++)
+              strand(
+                o,
+                c,
+                () => [-Math.sin(phi), 0, Math.cos(phi)],
+                0.03,
+                () => [1, 0.86, 0.7],
+                nid,
+              );
+            const e = c(1);
+            for (let k = 0; k < 5; k++)
+              strand(
+                o,
+                (u) =>
+                  add(e, [
+                    (u - 0.5) * 0.16 * -Math.sin(phi),
+                    k * 0.014,
+                    (u - 0.5) * 0.16 * Math.cos(phi),
+                  ]),
+                () => [0, 1, 0.2],
+                0.03,
+                () => [1, 0.8, 0.3],
+                nid,
+                { off: 0, max: 7 },
+              );
+          }
+          return o;
+        },
+        /* лилия из ролика: загнутые лепестки, белый край, крапинки, тычинки */
+        lilia(P) {
+          const o = [],
+            pr = (u) =>
+              Math.pow(Math.sin(Math.PI * Math.min(1, Math.pow(u, 0.82) * 0.965 + 0.03)), 0.8);
+          for (let i = 0; i < 6; i++) {
+            const n = i % 2,
+              phi = i * 1.0472,
+              L = n ? 1.4 : 1.46,
+              w = n ? 0.27 : 0.4,
+              a = 0.36,
+              k = 1.25,
+              y = n ? 0.03 : -0.03;
+            petal(
+              o,
+              nid,
+              phi,
+              0.05,
+              y,
+              L,
+              a,
+              k,
+              w,
+              pr,
+              (u, v) => {
+                const q = Math.abs(v);
+                return q > 0.86 ? P[3] : grad(P, 0.12 + 0.42 * u + 0.2 * q * q);
+              },
+              n ? 9 : 11,
+              0.052,
+              0.03,
+              0.34,
+              20,
+            );
+            /* край ярче */ for (const g of [-1, 1])
+              strand(
+                o,
+                (u) => {
+                  const [R0, Y, G2] = arc(phi, 0.05, y, L, a, k, 0.1 + 0.89 * u),
+                    W = w * pr(0.1 + 0.89 * u) * g * 1.03,
+                    z = 0.34 * Math.abs(W);
+                  return [
+                    (R0 - Math.cos(G2) * z) * Math.cos(phi) - Math.sin(phi) * W,
+                    Y + Math.sin(G2) * z,
+                    (R0 - Math.cos(G2) * z) * Math.sin(phi) + Math.cos(phi) * W,
+                  ];
+                },
+                () => [0, 1, 0],
+                0.05,
+                () => P[3],
+                nid,
+                { off: 0, n: 26, max: 7 },
+              );
+          }
+          for (let i = 0; i < 6; i++) {
+            const phi = i * 1.0472 + 0.5,
+              c = (u) => {
+                const [r, y] = arc(phi, 0.02, 0, 1.12, 0.1, 0.55, u);
+                return [r * Math.cos(phi), y, r * Math.sin(phi)];
+              };
+            strand(
+              o,
+              c,
+              () => [-Math.sin(phi), 0, Math.cos(phi)],
+              0.034,
+              () => P[2],
+              nid,
+            );
+            const e = c(1);
+            for (let k = 0; k < 3; k++)
+              strand(
+                o,
+                (u) =>
+                  add(e, [
+                    (u - 0.5) * 0.2 * -Math.sin(phi),
+                    k * 0.02,
+                    (u - 0.5) * 0.2 * Math.cos(phi),
+                  ]),
+                () => [0, 1, 0.2],
+                0.034,
+                () => [0.86, 0.3, 0.16],
+                nid,
+                { off: 0, max: 7 },
+              );
+          }
+          return o;
+        },
+        dahlia(P) {
+          const o = [],
+            N = 150;
+          for (let i = 0; i < N; i++) {
+            const l = Math.pow((i + 0.5) / N, 0.7),
+              j = rr(-1, 1);
+            petal(
+              o,
+              nid,
+              i * 2.399963,
+              0.02 + 0.1 * l,
+              0.1 - 0.16 * l,
+              mix(0.3, 1.18, l),
+              mix(0.05, 1.46, l) + j * 0.03,
+              mix(-0.7, -0.28, l),
+              mix(0.07, 0.135, l),
+              oval,
+              (u, v) => grad(P, 0.05 + 0.72 * u + 0.12 * l + (Math.abs(v) > 0.85 ? 0.16 : 0)),
+              l > 0.4 ? 6 : 4,
+              0.046,
+              0,
+              0.9,
+              12,
+            );
+          }
+          return o;
+        },
+        camel(P) {
+          const o = [],
+            N = 54;
+          for (let i = 0; i < N; i++) {
+            const l = Math.pow(i / (N - 1), 0.85),
+              j = rr(-1, 1),
+              phi = i * 2.399963;
+            petal(
+              o,
+              nid,
+              phi,
+              0.02 + 0.12 * l,
+              0.14 - 0.22 * l,
+              mix(0.24, 1.18, l),
+              mix(0.02, 1.4, l) + j * 0.02,
+              mix(-0.9, -0.22, l),
+              mix(0.13, 0.42, l),
+              wide,
+              (u, v) => grad(P, 0.04 + 0.6 * Math.pow(u, 1.6) + 0.1 * l),
+              Math.round(mix(4, 9, l)),
+              0.05,
+              0.012,
+              0.32,
+              14,
+            );
+            const S = (t) => {
+              const v = t * 2 - 1,
+                u = 0.985 - 0.1 * v * v * v * v - 0.03 * v * v,
+                a = mix(0.02, 1.4, l) + j * 0.02,
+                k = mix(-0.9, -0.22, l),
+                [r, y, g] = arc(phi, 0.02 + 0.12 * l, 0.14 - 0.22 * l, mix(0.24, 1.18, l), a, k, u),
+                W2 = mix(0.13, 0.42, l) * Math.max(0.35, wide(u)),
+                z = v * v * W2 * 0.32;
+              return [
+                (r - Math.cos(g) * z) * Math.cos(phi) - Math.sin(phi) * v * W2,
+                y + Math.sin(g) * z,
+                (r - Math.cos(g) * z) * Math.sin(phi) + Math.cos(phi) * v * W2,
+              ];
+            };
+            for (let q = 0; q < 2; q++)
+              strand(
+                o,
+                S,
+                () => [0, 1, 0],
+                0.04,
+                () => grad(P, 0.98),
+                nid,
+                { off: 0, n: 20, max: 5 },
+              );
+          }
+          return o;
+        },
+      };
+    const BEAT = 0.5585,
+      beatAt = (n) => 4.25 + n * BEAT,
+      TIE = [0, NK, 0],
+      far = (w, r) => Math.hypot(w.p[0], w.p[2]) / r;
+    const pal = (k, P, f) => {
+      const o = K[k][1];
+      K[k][1] = P;
+      try {
+        return f();
+      } finally {
+        K[k][1] = o;
+      }
+    };
+    /* d: насколько реже и крупнее слова, чтобы читались на телефоне */
+    const SP = {
+      peony: {
+        P: [
+          [0.4, 0.01, 0.16],
+          [1, 0.12, 0.42],
+          [1, 0.45, 0.66],
+          [1, 0.9, 0.94],
+        ],
+        R: 1.2,
+        d: 1.75,
+        f: (P) => NF.camel(P),
+      },
+      mum: {
+        P: [
+          [0.2, 0.03, 0.38],
+          [0.62, 0.22, 0.98],
+          [0.82, 0.55, 1],
+          [0.97, 0.9, 1],
+        ],
+        R: 1.42,
+        d: 1.6,
+        f: (P) =>
+          pal("mum", P, () =>
+            paint("mum", FL.mum(nid, 1, 105, undefined, 1.3), (w) => far(w, 1.42)),
+          ),
+      },
+      hydra: {
+        P: [
+          [0.06, 0.1, 0.42],
+          [0.22, 0.38, 1],
+          [0.52, 0.68, 1],
+          [0.88, 0.95, 1],
+        ],
+        R: 1.12,
+        d: 1.5,
+        f: (P) => pal("hydra", P, () => paint("hydra", FL.hydra(nid, 1), (w) => far(w, 1.12))),
+      },
+      lily: {
+        P: [
+          [0.4, 0.16, 0.3],
+          [0.72, 0.42, 0.58],
+          [0.84, 0.68, 0.78],
+          [0.98, 0.93, 0.96],
+        ],
+        R: 1.3,
+        d: 1.5,
+        f: (P) => NF.amaryllis(P),
+      },
+      lotus: {
+        P: [
+          [0.42, 0.04, 0.14],
+          [0.92, 0.2, 0.36],
+          [1, 0.44, 0.52],
+          [1, 0.8, 0.8],
+        ],
+        R: 1.25,
+        d: 1.6,
+        f: (P) => pal("lotus", P, () => paint("lotus", FL.lotus(nid, 1), (w) => far(w, 1.4))),
+      },
+    };
+    const BQ = [
+      ["peony", 0.02, 0.42, 0.8, 0.68, 0, -4],
+      ["hydra", -0.72, 0.64, 0.36, 0.54, 1, -2],
+      ["mum", 0.76, 0.26, 0.5, 0.56, 1, 0],
+      ["lily", 0.6, 0.94, 0.16, 0.62, 2, 1],
+      ["lily", -0.74, 0.0, 0.52, 0.58, 2, 2],
+      ["mum", -0.12, 1.2, 0.0, 0.58, 3, 3],
+      ["lotus", 0.36, -0.27, 0.8, 0.48, 3, 4],
+      ["lotus", -0.4, -0.32, 0.8, 0.46, 4, 5],
+      ["hydra", 1.12, 0.62, 0.06, 0.5, 4, 6],
+      ["peony", -1.16, 0.36, 0.1, 0.46, 4, 7],
+    ];
+    /* букет из ролика «he coded her flowers»: пять ударов, на каждый по партии цветов */
+    const SP2 = {
+      camellia: {
+        P: [
+          [0.4, 0.01, 0.16],
+          [1, 0.14, 0.4],
+          [1, 0.47, 0.64],
+          [1, 0.9, 0.93],
+        ],
+        R: 1.2,
+        d: 1.75,
+        f: (P) => NF.camel(P),
+      },
+      dahlia: {
+        P: [
+          [0.2, 0.0, 0.06],
+          [0.56, 0.01, 0.13],
+          [0.84, 0.1, 0.24],
+          [1, 0.52, 0.56],
+        ],
+        R: 1.22,
+        d: 1.6,
+        f: (P) => NF.dahlia(P),
+      },
+      amaryllis: {
+        P: [
+          [0.4, 0.12, 0.2],
+          [0.82, 0.34, 0.44],
+          [0.94, 0.62, 0.68],
+          [0.98, 0.9, 0.9],
+        ],
+        R: 1.3,
+        d: 1.5,
+        f: (P) => NF.amaryllis(P),
+      },
+      anemone: {
+        P: [
+          [0.16, 0.05, 0.42],
+          [0.46, 0.24, 1],
+          [0.7, 0.52, 1],
+          [0.95, 0.91, 1],
+        ],
+        R: 1.18,
+        d: 1.4,
+        f: (P) => pal("poppy", P, () => paint("poppy", FL.poppy(nid, 1), (w) => far(w, 1.3))),
+      },
+      lotus: {
+        P: [
+          [0.44, 0.12, 0.07],
+          [0.94, 0.38, 0.26],
+          [1, 0.62, 0.48],
+          [1, 0.88, 0.78],
+        ],
+        R: 1.25,
+        d: 1.6,
+        f: (P) => pal("lotus", P, () => paint("lotus", FL.lotus(nid, 1), (w) => far(w, 1.4))),
+      },
+    };
+    const BQ2 = [
+      ["camellia", 0.02, 0.42, 0.8, 0.66, 0],
+      ["dahlia", -0.7, 0.66, 0.34, 0.56, 1],
+      ["dahlia", 0.76, 0.24, 0.5, 0.52, 1],
+      ["amaryllis", 0.6, 0.92, 0.16, 0.62, 2],
+      ["amaryllis", -0.74, 0.02, 0.5, 0.56, 2],
+      ["lotus", -0.1, 1.18, 0.0, 0.56, 3],
+      ["lotus", 0.34, -0.26, 0.8, 0.46, 3],
+      ["anemone", -0.42, -0.3, 0.8, 0.5, 4],
+      ["anemone", 1.12, 0.6, 0.06, 0.5, 4],
+      ["anemone", -1.16, 0.4, 0.1, 0.48, 4],
+    ];
+    const ADD = [1.576, 3.052, 4.528, 6.004, 7.48];
+    BQ2.forEach(
+      (q, i) => (q[6] = ADD[q[5]] + 0.17 * BQ2.slice(0, i).filter((x) => x[5] == q[5]).length),
+    );
+    BQ.forEach((q) => (q[6] = beatAt(q[6])));
+    /* букет лилий: розовые, белые с розовым и винные */
+    const LF = (P) => ({ P, R: 1.25, d: 1.35, f: (P) => NF.lilia(P) }),
+      SP3 = {
+        roz: LF([
+          [0.5, 0.0, 0.2],
+          [0.94, 0.06, 0.42],
+          [1, 0.42, 0.66],
+          [1, 0.86, 0.93],
+        ]),
+        bel: LF([
+          [0.72, 0.12, 0.3],
+          [0.86, 0.46, 0.6],
+          [0.92, 0.76, 0.82],
+          [1, 0.97, 0.97],
+        ]),
+        vin: LF([
+          [0.34, 0, 0.12],
+          [0.76, 0.02, 0.3],
+          [0.96, 0.22, 0.5],
+          [1, 0.66, 0.8],
+        ]),
+      };
+    const BQ3 = [
+      ["roz", 0.02, 0.4, 0.84, 0.8, 0, 2.5],
+      ["bel", -0.74, 0.72, 0.38, 0.6, 1, 3.75],
+      ["vin", 0.78, 0.64, 0.4, 0.6, 1, 3.95],
+      ["vin", -0.66, -0.06, 0.62, 0.58, 2, 5.0],
+      ["roz", 0.08, 1.18, 0.02, 0.62, 2, 5.2],
+      ["bel", 0.7, -0.1, 0.62, 0.56, 3, 6.25],
+      ["roz", 0.06, -0.4, 0.86, 0.54, 3, 6.45],
+      ["roz", -0.62, 1.2, -0.1, 0.52, 4, 7.4],
+      ["vin", 0.7, 1.18, -0.1, 0.52, 4, 7.6],
+    ];
+    /* у каждого букета: цветы, где стоят, когда листья и когда бант */
+    const VAR = {
+        slova: [SP, BQ, beatAt(8), beatAt(10), 1],
+        kod: [SP2, BQ2, 8.96, 10.43, 0],
+        lilii: [SP3, BQ3, 8.0, 9.8, 0],
+      },
+      SBS = {};
+    const grow = (l, g, f) =>
+      l.forEach((w, j) => {
+        w.g = g + 0.92 * cl(f(w, j, l.length));
+      });
+    const buketL = (v) => {
+      const [SP, BQ] = VAR[v],
+        SB = (SBS[v] = []);
+      seed = 2027;
+      ph = SETS.love;
+      few = SETS.few;
+      const o = [],
+        bank = {};
+      BQ.forEach(([k, x, y, z, r, n], i) => {
+        const S = SP[k];
+        if (!bank[k]) {
+          seed = 77;
+          DN = S.d;
+          bank[k] = S.f(S.P);
+          DN = 1;
+        }
+        const ax = norm([x * 0.66, 0.62 + y * 0.2, 0.86]),
+          c = [x, y, z],
+          M = place(ax, (r / S.R) * 1.16, c, x * 3 + i * 1.7);
+        put(o, bank[k], M, i + 1);
+        const B = [add(c, ax, -0.1), add(c, ax, -0.6), [x * 0.28, -0.85, z * 0.3], TIE];
+        SB[i] = { B, c, ax };
+        const st = [];
+        stem(st, B, 0.028, 2, 0.042, GR);
+        grow(st, 12 + 0, (w) => 0);
+        /* доля пути от узла вверх */ st.forEach((w) => {
+          let bt = 0,
+            bd = 9;
+          for (let q = 0; q <= 24; q++) {
+            const p = bz(B, q / 24),
+              d = Math.hypot(p[0] - w.p[0], p[1] - w.p[1], p[2] - w.p[2]);
+            if (d < bd) {
+              bd = d;
+              bt = 1 - q / 24;
+            }
+          }
+          w.g = 12 + n + 0.92 * bt;
+        });
+        o.push(...st);
+      });
+      /* веточки с круглыми листьями */
+      if (v == "lilii")
+        for (let i = 0; i < 20; i++) {
+          const a = (i / 20) * 6.283 + 0.1,
+            up = Math.sin(a);
+          if (up < -0.45) continue;
+          const c = [Math.cos(a) * 1.02, 0.46 + up * 0.8, -0.3],
+            d = norm([Math.cos(a), up * 0.9 + 0.12, -0.05]),
+            sd = norm(cross(d, [0, 0, 1])),
+            L = 0.62 + 0.1 * (i % 3),
+            l = [];
+          for (const q of rng(-1, 1, 5))
+            strand(
+              l,
+              (u) =>
+                add(
+                  add(c, d, L * u),
+                  sd,
+                  q * 0.1 * Math.sin(Math.PI * Math.min(1, u * 0.9 + 0.08)),
+                ),
+              () => sd,
+              0.04,
+              (u) => GR.map((z) => z * (0.7 + 0.35 * u)),
+              null,
+              { off: 0, n: 12, max: 6 },
+            );
+          l.forEach(
+            (w) =>
+              (w.g =
+                18 +
+                0.92 * ((((i * 7) % 20) / 20) * 0.6 + (0.36 * Math.hypot(...add(w.p, c, -1))) / L)),
+          );
+          o.push(...l);
+        }
+      else
+        for (let i = 0; i < 30; i++) {
+          const a = (i / 30) * 6.283 + 0.1,
+            up = Math.sin(a),
+            r = 1.24 + 0.14 * (i % 3),
+            c = [Math.cos(a) * r * 1.04, 0.44 + up * r * 0.98, -0.24 + 0.1 * (i % 2)],
+            s = 0.115 + 0.03 * (i % 3),
+            A = norm([1, 0.2 * Math.cos(i * 2), 0.4 * Math.sin(i)]),
+            Y = norm([-0.2, 1, 0.3 * Math.cos(i)]);
+          if (up < -0.72) continue;
+          const l = [];
+          for (let q = 0.24; q <= 1; q += 0.25) {
+            const f = 0.8 + 0.35 * q;
+            strand(
+              l,
+              (t) => add(add(c, A, s * q * Math.cos(t * 6.283)), Y, s * q * Math.sin(t * 6.283)),
+              (t) =>
+                add(
+                  A.map((z) => z * Math.cos(t * 6.283)),
+                  Y,
+                  Math.sin(t * 6.283),
+                ),
+              0.03,
+              () => GR.map((z) => z * f * 0.86),
+              null,
+              { off: 0, n: 16, max: 3.2 },
+            );
+          }
+          const v = (((i * 7) % 30) / 30) * 0.72;
+          l.forEach((w) => (w.g = 18 + 0.92 * (v + (0.26 * Math.hypot(...add(w.p, c, -1))) / s)));
+          o.push(...l);
+        }
+      /* бумага: рисуется от узла вверх, край чуть волной */
+      const wr = (a, u) => {
+          const f = Math.max(0, Math.sin(a)),
+            r =
+              0.15 +
+              1.22 *
+                Math.pow(u, 1.02) *
+                (1 + (0.05 + 0.03 * Math.sin(a * 5)) * Math.sin(a * 11) * u);
+          return [
+            r * Math.cos(a),
+            NK + (1.86 - 0.92 * f * f + 0.05 * Math.sin(a * 11)) * u - 0.1 * u * u * u * f,
+            r * Math.sin(a) * 0.84,
+          ];
+        },
+        pg = (u, a) => 19 + 0.92 * cl(0.86 * u + 0.1 * (0.5 + 0.5 * Math.sin(a * 2 + 1)));
+      for (let i = 0; i < 64; i++) {
+        const a = (i / 64) * 6.283,
+          l = [];
+        strand(
+          l,
+          (u) => wr(a, u),
+          () => [-Math.sin(a), 0, Math.cos(a)],
+          0.046,
+          (u) => grad(CRE, 0.34 + 0.3 * (1 - u) + (u > 0.93 ? 0.42 : 0) + 0.16 * Math.sin(a * 11)),
+          null,
+          { off: R() * 0.05, n: 18, max: 5 },
+        );
+        l.forEach((w, j) => {
+          const u = j / l.length;
+          if (R() < 1.02 - u * 0.55)
+            o.push({
+              ...loose(w, 1.6),
+              p: add(w.p, [-Math.sin(a), 0, Math.cos(a)], (R() - 0.5) * 0.1 * u),
+              g: pg(u, a),
+            });
+        });
+      }
+      {
+        const l = [];
+        strand(
+          l,
+          (t) => wr(t * 6.283, 1),
+          () => [0, 1, 0],
+          0.044,
+          () => [0.98, 0.92, 0.89],
+          null,
+          { off: 0, n: 180, max: 5 },
+        );
+        l.forEach((w, j) => {
+          if (w.p[2] > -0.25 && R() > 0.18) {
+            w.g = pg(1, (j / l.length) * 6.283);
+            o.push(w);
+          }
+        });
+      }
+      for (let i = 0; i < 40; i++) {
+        const a = (i / 40) * 6.283,
+          l = [];
+        strand(
+          l,
+          (u) => {
+            const r = 0.15 + 0.24 * Math.pow(u, 1.2) * (1 + 0.1 * Math.sin(a * 7));
+            return [r * Math.cos(a), NK - 1.02 * u, r * Math.sin(a)];
+          },
+          () => [-Math.sin(a), 0, Math.cos(a)],
+          0.04,
+          (u) => grad(CRE, 0.42 - 0.22 * u + 0.12 * Math.sin(a * 7)),
+          null,
+          { off: R() * 0.05, n: 10, max: 5 },
+        );
+        l.forEach((w, j) => {
+          w.g = 19 + (0.45 * j) / l.length;
+          o.push(w);
+        });
+      }
+      /* бант: сначала узел, потом петли, потом ленты */
+      const sat = (u, v) => grad(CRE, 0.62 + 0.4 * Math.sin(u * 7 + v * 2.2)),
+        bow = (l, f) => {
+          l.forEach((w) => {
+            w.g = 20 + 0.92 * cl(f(w));
+            o.push(w);
+          });
+        };
+      for (const s of [-1, 1]) {
+        for (const v of rng(-1, 1, 8)) {
+          const l = [];
+          strand(
+            l,
+            (u) => {
+              const a = u * 6.283,
+                m = 1 + v * 0.27;
+              return [
+                s * (0.06 + 0.36 * (1 - Math.cos(a)) * m),
+                NK + 0.03 + 0.23 * Math.sin(a) * m + 0.05 * (1 - Math.cos(a)),
+                0.3 + 0.1 * Math.sin(a / 2) - v * 0.05,
+              ];
+            },
+            () => [0, 1, 0.2],
+            0.036,
+            (u) => sat(u, v),
+            null,
+            { n: 34, max: 7 },
+          );
+          l.forEach((w, j) => (w.q = j / l.length));
+          bow(l, (w) => 0.12 + 0.5 * w.q);
+        }
+        for (const v of rng(-1, 1, 6)) {
+          const l = [];
+          strand(
+            l,
+            (u) => [
+              s * (0.05 + 0.4 * Math.pow(u, 0.8) + 0.05 * Math.sin(u * 5)) + v * 0.095,
+              NK - 0.04 - 1.3 * u,
+              0.27 + 0.05 * Math.sin(u * 6 + s),
+            ],
+            () => [1, 0, 0.1],
+            0.038,
+            (u) => sat(u * 0.9, v),
+            null,
+            { n: 24, max: 7 },
+          );
+          l.forEach((w, j) => (w.q = j / l.length));
+          bow(l, (w) => 0.36 + 0.6 * w.q);
+        }
+      }
+      for (let y = -0.1; y < 0.11; y += 0.034) {
+        const l = [];
+        strand(
+          l,
+          (t) => [
+            (0.15 - y * y * 4) * Math.cos(t * 6.283),
+            NK + y,
+            0.2 + (0.13 - y * y * 4) * Math.sin(t * 6.283),
+          ],
+          () => [0, 1, 0],
+          0.036,
+          () => [1, 0.95, 0.92],
+          null,
+          { off: 0, n: 16, max: 4 },
+        );
+        bow(l, () => 0.05);
+      }
+      return o;
+    };
+    const HS = 1.42,
+      HO = [...Array(400)].map((_, i) => {
+        const t = (i / 400) * 6.2832;
+        return [
+          Math.pow(Math.sin(t), 3),
+          (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16 +
+            0.12,
+        ];
+      }),
+      inHt = (x, y) => {
+        let c = false;
+        for (let i = 0, j = 399; i < 400; j = i++) {
+          const a = HO[i],
+            b = HO[j];
+          if (a[1] > y != b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0])
+            c = !c;
+        }
+        return c;
+      },
+      edge = (x, y) => {
+        let d = 9;
+        for (const p of HO) {
+          const q = (p[0] - x) ** 2 + (p[1] - y) ** 2;
+          if (q < d) d = q;
+        }
+        return Math.sqrt(d);
+      },
+      hz = (x, y) => 0.5 * Math.pow(Math.min(1, edge(x, y) / 0.52), 0.55);
+    const PINK = [
+      [0.42, 0.05, 0.22],
+      [1, 0.3, 0.58],
+      [1, 0.56, 0.76],
+      [1, 0.88, 0.95],
+    ];
+    const heartL = () => {
+      const o = [];
+      for (const [sc, dim, h, st] of [
+        [1, 1, 0.062, 0.05],
+        [0.86, 0.42, 0.06, 0.075],
+      ])
+        for (const s of [1, -1])
+          for (let y = -1.0; y < 0.95; y += st) {
+            let a = null;
+            for (let x = -1.05; x <= 1.06; x += 0.01) {
+              const i = inHt(x, y);
+              if (i && a === null) a = x;
+              if ((!i || x > 1.05) && a !== null) {
+                let q = a + rr(0, 0.03);
+                const e = x;
+                while (q < e - 0.02) {
+                  let f = pick(5.2),
+                    w = h * f.as * 0.94;
+                  for (let k = 0; k < 14 && q + w > e + 0.03; k++) {
+                    f = pick(3.2);
+                    w = h * f.as * 0.94;
+                  }
+                  if (q + w > e + 0.05) break;
+                  const c = q + w / 2,
+                    z = hz(c, y),
+                    dx = 0.03,
+                    sl = cl(
+                      (hz(Math.min(e - 0.005, c + dx), y) - hz(Math.max(a + 0.005, c - dx), y)) /
+                        (2 * dx),
+                      -1.6,
+                      1.6,
+                    ),
+                    n = norm([-sl, 0.25 * y, 1]);
+                  const v = dim * rr(0.72, 1.08);
+                  o.push({
+                    p: [c * HS * sc, (y * sc + 0.02) * HS, s * z * HS * sc],
+                    T: norm([1, 0, s * sl]),
+                    N: [n[0], n[1], s * n[2]],
+                    c: grad(PINK, rr(0.42, 0.8)).map((k) => k * v),
+                    h: h * HS * sc,
+                    f,
+                    g: 0,
+                  });
+                  q += w + h * 0.16;
+                }
+                a = null;
+              }
+            }
+          }
+      return o;
+    };
+    const serdL = () => {
+      seed = 515;
+      ph = SETS.love;
+      few = SETS.few;
+      const H = heartL();
+      DN = 0.8;
+      RI = 0;
+      const F = paint("open", one("open"), null).map((w) => ({
+        ...loose(w, 0.8),
+        g: isLeaf(w.c) ? 21 : 0,
+      }));
+      DN = 1;
+      /* порядок: сверху вниз полосами, внутри полосы слева направо, так слово идёт в ближайшее место, а стебель вытягивается из острия */
+      const ord = (l, n) => {
+          const a = [...l].sort((p, q) => q.p[1] - p.p[1]),
+            o = [];
+          for (let i = 0; i < n; i++) {
+            const s = a
+              .slice(Math.floor((i * a.length) / n), Math.floor(((i + 1) * a.length) / n))
+              .sort((p, q) => p.p[0] - q.p[0]);
+            o.push(s);
+          }
+          return o;
+        },
+        NB = 46,
+        hb = ord(H, NB),
+        fb = ord(F, NB),
+        A = [],
+        B = [];
+      for (let b = 0; b < NB; b++) {
+        const n = Math.max(hb[b].length, fb[b].length);
+        for (let i = 0; i < n; i++) {
+          A.push(hb[b][Math.floor((i * hb[b].length) / n)]);
+          B.push(fb[b][Math.floor((i * fb[b].length) / n)]);
+        }
+      }
+      return [A, B];
+    };
+
+    const A = new Float32Array(40),
+      PK = [1, 0.22, 0.45];
+    /* время t в секундах от начала. Возвращает, что подставить в кадр */
+    const F = {
+      buk(n, t) {
+        const v = n.split("-")[0],
+          [, BQ, TL, TB, roy] = VAR[v],
+          SB = SBS[v],
+          TF = TB + 1.12;
+        G.fill(0);
+        O.fill(0);
+        A.fill(1);
+        G[3] = 1;
+        BQ.forEach(([k, x, y, z, r, m, b], i) => {
+          const u = t - b,
+            { B, c, ax } = SB[i],
+            w = 1 + 0.012 * Math.sin(t * 1.5 + i * 1.9);
+          if (roy) {
+            const o = cl((u + 0.75) / 3.2);
+            A[i + 1] = i ? cl((u + 1.35) / 1.4) : cl((u + 2.3) / 2.35);
+            G.set([...add(c, ax, -0.04 * (1 - ease(o))), w], (i + 1) * 4);
+            O.set([...ax, mix(0.16, 1, 0.6 * o + 0.4 * o * o * (3 - 2 * o))], (i + 1) * 4);
+          } else {
+            const q = ease((u + 1.15) / 1.55),
+              o = cl((u + 0.55) / 3.4);
+            G.set([...add(bz(B, 1 - q), ax, 0.1 * q), sm(0, 1, (u + 0.75) / 2.3) * w], (i + 1) * 4);
+            O.set([...ax, mix(0.04, 1, 0.55 * o + 0.45 * o * o * (3 - 2 * o))], (i + 1) * 4);
+          }
+        });
+        for (let m = 0; m < 5; m++) {
+          const q = Math.min(...BQ.filter((x) => x[5] == m).map((x) => x[6]));
+          O[(12 + m) * 4 + 3] = 1.25 * ease((t - q + 1.6) / 1.7);
+        }
+        O[75] = 1.25 * ease((t - TL + 0.8) / 1.9);
+        O[79] = mix(0.34, 1.25, ease((t + 0.7) / 3.2));
+        O[83] = 1.25 * ease((t - TB + 0.7) / 1.9);
+        for (let g = 12; g < 21; g++) G[g * 4 + 3] = 1;
+        const hit = t > TF ? Math.exp((TF - t) * 2) : 0;
+        return {
+          k: v == "lilii" ? "lily" : "rose",
+          raw: 0.12 * hit,
+          flash: 0.12 * hit,
+          gk: 0.55,
+          G,
+          O,
+          core: PK,
+          fog: 0.25,
+          view: { zoom: 1.12, pitch: mix(0.3, 0.2, ease(t / 11)), dy: 0.02 },
+          ya: -0.5 * (1 - ease(t / 11)),
+          over: { a: n, b: n, t: 0, wild: 0, rl: 1, A, B0: [0, 0, 0, 1], B1: [0, 1, 0, 0] },
+        };
+      },
+      /* конверт открывается, письмо выезжает и печатается, потом слова становятся розой */
+      pismo(n, t) {
+        G.fill(0);
+        O.fill(0);
+        A.fill(1);
+        G[3] = 1;
+        const TM = LT.end + 1.6,
+          open = cl((t - 1.42) / 1.15),
+          up = sm(2.3, 3.3, t),
+          m = cl((t - TM) / 1.75),
+          q = t - TM,
+          bl = q > 1.7 ? sm(1.6, 5.0, q) : 1 - sm(0, 1.1, q),
+          e = q < 0;
+        if (e) {
+          LT.t.forEach((x, i) => {
+            G.set([...LT.c[i], t > x ? spr(t - x, 0.35) : 0], (24 + i) * 4);
+            O.set([0, (up - 1) * 1.5, 0, 0], (24 + i) * 4);
+          });
+          G.set([0, 0, 0, t > 2.2 ? 1 : 0], 84);
+          O.set([0, (up - 1) * 1.5, 0, 0], 84);
+        } else {
+          const w = sm(1.2, 2.4, q);
+          G.set([0, 0, 0, 1], 84);
+          PH0.forEach((p, i) => {
+            const y = 2.3 - ((t * p.s * 2.2 + p.p) % 1) * 4.9;
+            G.set([0, 0, 0, w], (24 + i) * 4);
+            O.set(
+              [
+                p.x + 0.22 * Math.sin(t * 0.7 + i * 2),
+                y,
+                p.z + 0.15 * Math.cos(t * 0.5 + i),
+                t * p.r + i * 2,
+              ],
+              (24 + i) * 4,
+            );
+          });
+        }
+        const rs = sm(-0.2, 2, q),
+          f = q > 1.7 ? Math.exp(-(q - 1.7) * 1.4) : 0;
+        return {
+          k: "wine",
+          raw: 0.25 * f,
+          flash: 0.1 * Math.exp(-Math.abs(t - 1.6) * 3) + 0.25 * f,
+          gk: 0.55,
+          G,
+          O,
+          core: PW2[1],
+          fog: 0.27,
+          view: {
+            zoom: mix(mix(0.96, 1.06, up), 1.08, rs),
+            pitch: mix(0.04, 0.2, rs),
+            dy: mix(mix(-0.06, -0.3, up), 0.0, rs),
+          },
+          ya: 0,
+          over: {
+            a: e ? n : n + "2",
+            b: e ? n + "2" : n + "3",
+            t: e ? open : m,
+            wild: e ? 0.45 : 1,
+            rl: 1,
+            clipY: e ? 0.02 : -99,
+            A,
+            B0: [0, 0, 0, bl],
+            B1: [...norm([0, 1, 0.36]), 0],
+          },
+        };
+      },
+      serdce(n, t) {
+        G.fill(0);
+        O.fill(0);
+        A.fill(1);
+        G[3] = 1;
+        G.set([0, 0, 0, 1], 84);
+        const m = cl((t - 4.25) / 3.25),
+          k = m * m * (3 - 2 * m),
+          hit = t > 7.5 ? Math.exp(-(t - 7.5) * 1.7) : 0,
+          bt = [3.45, 3.95].reduce(
+            (s, b) => s + (t > b - 0.05 ? Math.exp(-(t - b) * 7) * sm(b - 0.05, b + 0.04, t) : 0),
+            0,
+          ),
+          q = cl((t - 7.48) / 4),
+          bl = mix(0.32, 1, 0.65 * q + 0.35 * q * q * (3 - 2 * q)),
+          f = sm(7.5, 11.5, t);
+        return {
+          k: "open",
+          raw: bt * 0.25 + hit * 0.45,
+          flash: bt * 0.25 + hit * 0.45,
+          gk: 0.7,
+          G,
+          O,
+          core: [1, 0.12, 0.45],
+          gather: [-1.5, 3.6],
+          fog: mix(0.42, 0.27, k),
+          view: {
+            zoom: mix(1.04, 1.0, k),
+            pitch: mix(0.05, mix(0.18, 0.34, f), k),
+            dy: mix(-0.1, 0.0, k),
+          },
+          bt,
+          ya: (ease((t - 1.2) / 5.6) - 1) * 6.2832,
+          over: {
+            a: n,
+            b: n + "2",
+            t: m,
+            wild: 0,
+            rl: 1,
+            A,
+            B0: [0, 0, 0, bl],
+            B1: [0, 0.86, 0.51, 0],
+          },
+        };
+      },
+    };
+    F.slova = F.kod = F.lilii = F.buk;
+    /* письмо: слова человека по строкам, имя крупнее и красным. Слова кладёт на атлас engine.js из window.LETTER */
+    const LT = { t: [], c: [], end: 6 },
+      letterL = () => {
+        const XP = window.XP || [],
+          o = [],
+          card = [],
+          n = XP.length,
+          M = 1.86;
+        LT.t = [];
+        LT.c = [];
+        let h = 0.15,
+          rows;
+        for (; ; h *= 0.9) {
+          rows = [[]];
+          let x = 0;
+          for (let i = 0; i < n - 1; i++) {
+            const w = h * XP[i].as * 0.95;
+            if (x && x + w > M) {
+              rows.push([]);
+              x = 0;
+            }
+            rows.at(-1).push(i);
+            x += w + h * 0.3;
+          }
+          if (
+            (rows.length < 4 &&
+              rows.every(
+                (r) =>
+                  r.reduce((a, i) => a + h * XP[i].as * 0.95, 0) + (r.length - 1) * h * 0.3 <= M,
+              )) ||
+            h < 0.07
+          )
+            break;
+        }
+        if (!rows[0].length) rows = [];
+        if (n) rows.push([n - 1]);
+        let t = 3.35,
+          y = 1.84 - (3 - Math.min(3, rows.length - 1)) * 0.1;
+        rows.forEach((r, j) => {
+          const last = j == rows.length - 1,
+            k = last ? Math.min(0.27, M / (XP[n - 1].as * 0.95)) : h,
+            g = k * 0.3,
+            wd = r.map((i) => k * XP[i].as * 0.95),
+            tot = wd.reduce((a, b) => a + b, 0) + g * (r.length - 1);
+          let x = -tot / 2;
+          if (last) y -= 0.07;
+          r.forEach((i, q) => {
+            const p = [x + wd[q] / 2, y, 0.16];
+            o.push({
+              p,
+              T: [1, 0, 0],
+              N: [0, 0, 1],
+              c: last ? [1, 0.22, 0.38] : [1, 0.95, 0.93],
+              h: k,
+              f: XP[i],
+              g: 24 + i,
+            });
+            LT.c[i] = p;
+            LT.t[i] = t;
+            t += last ? 0.4 : 0.26;
+            x += wd[q] + g;
+          });
+          y -= 0.235;
+          t += 0.1;
+        });
+        LT.end = t;
+        for (let y = 0.1; y < 2.1; y += 0.052)
+          row(card, -1.02, 1.02, y, 0.02, 0.04, () => [0.21, 0.15, 0.15]);
+        for (const d of [0, 0.05]) {
+          line(card, [-1.06 + d, 0.02, 0.05], [-1.06 + d, 2.14 - d, 0.05], 0.042, () => [
+            0.95, 0.82, 0.78,
+          ]);
+          line(card, [1.06 - d, 0.02, 0.05], [1.06 - d, 2.14 - d, 0.05], 0.042, () => [
+            0.95, 0.82, 0.78,
+          ]);
+          line(card, [-1.06 + d, 2.14 - d, 0.05], [1.06 - d, 2.14 - d, 0.05], 0.042, () => [
+            0.95, 0.82, 0.78,
+          ]);
+        }
+        card.forEach((w) => (w.g = 21));
+        return [...o, ...card];
+      };
+    const hush = (l) =>
+        l.map((w, i, a) => {
+          const q = 1 + Math.max(0, -w.p[2]) * 0.16;
+          return i >= a.length - 1500 &&
+            Math.abs(w.p[0]) < 1.55 * q &&
+            w.p[1] > -1 * q &&
+            w.p[1] < 2.6 * q
+            ? { ...w, h: 0.001 }
+            : w;
+        }),
+      spr = (x, d) => {
+        x = cl(x / d);
+        return x ? 1 - Math.pow(1 - x, 3) * Math.cos(x * 4.2) : 0;
+      };
+    const base = (n) => n.split("-")[0];
+    return {
+      need(n) {
+        if (base(n) == "serdce") {
+          const [a, b] = serdL();
+          shape(n, a);
+          shape(n + "2", b);
+          return [n, n + "2"];
+        }
+        if (base(n) == "pismo") {
+          ph = SETS.love;
+          few = SETS.few;
+          const e = [KIND.env(), KIND.envo()].map(hush);
+          seed = 77;
+          const l = letterL();
+          shape(n, [...e[0], ...l]);
+          shape(n + "2", [...e[1], ...l]);
+          seed = 31;
+          DN = 1.1;
+          const w = single("wine");
+          DN = 1;
+          shape(n + "3", w);
+          return [n, n + "2", n + "3"];
+        }
+        shape(n, buketL(base(n)));
+        return [n];
+      },
+      frame(n, t, T, tb, from) {
+        const r = F[base(n)](n, t);
+        r.gather = r.gather ? [tb - 1.5, 3.6] : [-99, 1];
+        if (from) {
+          const u = cl((T - from) / 1.6);
+          if (u < 1) {
+            r.over = { ...r.over, a: "face", t: u, wild: 0.5 };
+            r.gather = [-99, 1];
+          }
+        }
+        return r;
+      },
+      len: (n) => ({ slova: 11.4, serdce: 11.2, kod: 12.6, lilii: 12.0 })[base(n)] || LT.end + 6.2,
+    };
+  })();
+  let QF = 0;
+  window.SV = {
+    K,
+    SC,
+    /* в памяти держим последние двенадцать */
+    reset() {
+      LRU.length = 0;
+    },
+    need(n) {
+      const R = n.endsWith("-r");
+      if (
+        SH[n] &&
+        (!R ||
+          (n.startsWith("serdce")
+            ? SH[n + "2"]
+            : !n.startsWith("pismo") || (SH[n + "2"] && SH[n + "3"])))
+      ) {
+        for (const x of [n, n + "2", n + "3"])
+          if (SH[x]) {
+            LRU.splice(LRU.indexOf(x), 1);
+            LRU.push(x);
+          }
+        return;
+      }
+      if (R) {
+        for (const x of SC.need(n)) {
+          if (!LRU.includes(x)) LRU.push(x);
+        }
+      } else {
+        shape(n, make(n));
+        LRU.push(n);
+      }
+      while (LRU.length > 12) {
+        const o = LRU.shift();
+        gl.deleteBuffer(SH[o]);
+        delete SH[o];
+      }
+    },
+    tag: "",
+    /* сколько ждать, пока картина соберётся, прежде чем показать имя */
+    wait(n) {
+      const [k, m] = n.split("-");
+      if (m == "r") return SC.len(n);
+      return m == "b" ? 3.0 + fin(k) : m == "w" ? 11.2 : 4.2;
+    },
+    after(n) {
+      const [k, m] = n.split("-");
+      if (m == "r") return SC.len(n);
+      return m == "b" ? fin(k) : m == "w" ? 11.2 : 1.5;
+    },
+    done: false,
+    set(n, T) {
+      nx = null;
+      const m = n.split("-")[1];
+      rung = false;
+      if (m == "r") {
+        gT = null;
+        QF = this.done ? T : 0;
+        tb = this.done ? T - 60 : T;
+        this.done = false;
+        return;
+      }
+      if (m == "w") {
+        gT = T;
+        gL = 2.6;
+        tb = T + 2.2;
+      } else {
+        gT = null;
+        tb = T;
+      }
+    },
+    start(n, T) {
+      const [k, m] = n.split("-");
+      nx = null;
+      rung = false;
+      if (m == "r") {
+        gT = null;
+        QF = 0;
+        tb = T;
+        return [n, n];
+      }
+      gT = T - 0.5;
+      gL = m == "w" ? 2.8 : 4.0;
+      tb = T + 2.4;
+      if (m != "b") return [n, n];
+      this.need(k + "-s");
+      nx = n;
+      tn = T + 3.0;
+      return [k + "-s", k + "-s"];
+    },
+    next(T) {
+      if (!nx || T < tn) return null;
+      const n = nx;
+      nx = null;
+      tb = T;
+      gT = null;
+      return n;
+    },
+    cancel() {
+      nx = null;
+    },
+    frame(n, T, dt, still) {
+      if (n.endsWith("-r")) return SC.frame(n, still ? 99 : T - tb, T, tb, QF);
+      const [k, m] = n.split("-"),
+        t = still ? 99 : T - tb,
+        S0 = VIEW[k],
+        gk = GLOW[k] || 1;
+      if (m == "w" && t > 7.4 && t < 8.5 && !rung) {
+        rung = true;
+        fl = 1.3;
+        if (DOM) {
+          DOM.r.classList.remove("go");
+          void DOM.r.offsetWidth;
+          DOM.r.classList.add("go");
+        }
+      }
+      if (m == "b" && !rung && t > fin(k) && t < fin(k) + 1) {
+        rung = true;
+        fl = 1;
+      }
+      fl *= Math.pow(0.32, dt);
+      const done = m == "b" ? t > fin(k) : m == "w" && t > 11,
+        flash = fl * 0.9 + (done && !still ? 0.1 + 0.1 * Math.sin(T * 2.1) : 0);
+      slots(k, m, t, T, still);
+      return {
+        k,
+        flash: flash * (0.35 + 0.4 * gk),
+        raw: flash,
+        gk,
+        G,
+        O,
+        core: K[k][1][1],
+        gather: gT == null ? null : [gT, gL],
+        fog: m == "w" ? 0.2 : 0.27,
+        view:
+          m == "b"
+            ? { zoom: 1.12, pitch: 0.2, dy: 0.02 }
+            : m == "w"
+              ? { zoom: t > 7.6 ? 1.42 : 1.22, pitch: S0.pitch, dy: 0 }
+              : { zoom: S0.zoom * 0.92, pitch: S0.pitch, dy: S0.dy - 0.02 },
+      };
+    },
+    glow(cv, sv, dt, T, s, still) {
+      if (!DOM) {
+        if (!sv) return;
+        DOM = dom(cv);
+      }
+      tag(s, cv.clientWidth, cv.clientHeight, T);
+      on += ((sv ? 1 : 0) - on) * Math.min(1, dt * 5);
+      DOM.w.hidden = on < 0.01;
+      if (DOM.w.hidden) return;
+      const W0 = cv.clientWidth,
+        H0 = cv.clientHeight,
+        x = Math.max(40, W0 >> 3),
+        y = Math.max(40, H0 >> 3);
+      if (sv) {
+        const c = (sv.k == "wine" ? [1, 0.16, 0.4] : K[sv.k][1][1]).map((x) => (x * 255) | 0) + "";
+        if (DOM.col != c) {
+          DOM.col = c;
+          DOM.w.style.setProperty("--gl", c);
+        }
+        DOM.o = [Math.min(1, (0.62 + sv.raw * 0.7) * sv.gk), 0.5 + sv.raw];
+      }
+      if (DOM.g.width != x || DOM.g.height != y) {
+        DOM.g.width = x;
+        DOM.g.height = y;
+      }
+      DOM.x.drawImage(cv, 0, 0, x, y);
+      DOM.g.style.opacity = DOM.o[0] * on;
+      DOM.a.style.opacity = DOM.o[1] * on;
+      stars(s, W0, H0, Math.min(devicePixelRatio || 1, 2), T, still, sv && sv.k == "alye");
+    },
+  };
+}
+/* конверт из слов (из ролика «Письмо») */
+const face = (p, h, c, T = [1, 0, 0]) => ({ p, h, T, N: [0, 0, 1], f: pick(), c }),
+  CL = [
+    [1, 0.3, 0.48],
+    [1, 0.62, 0.74],
+    [1, 0.93, 0.95],
+    [0.86, 0.12, 0.3],
+  ];
+const cloud = (o, n, hole, zr, k = 1) => {
+  let g = 0;
+  while (g < n) {
+    const z = rr(zr[0], zr[1]),
+      w = 1 + Math.max(0, -z) * 0.16,
+      x = rr(-2.9, 2.9) * w,
+      y = rr(-3.3, 3.3) * w;
+    if (Math.hypot(x / hole[0], (y - hole[2]) / hole[1]) < 1 + 0.35 * R()) continue;
+    if (z > -7 && Math.abs(x) < 1.45 * w && y < -0.9 * w && y > -2.35 * w) continue;
+    const c = CL[(R() * 4) | 0],
+      b = k * (0.22 + 0.95 * Math.pow(R(), 2.2)) * (z > 1.2 ? 0.6 : 1);
+    o.push(
+      face(
+        [x, y, z],
+        (0.026 + 0.11 * Math.pow(R(), 4) + (z > 1.2 ? 0.03 : 0)) * (z < -3 ? 1.4 : 1),
+        c.map((v) => v * b),
+        norm([1, rr(-0.3, 0.3), rr(-0.5, 0.5)]),
+      ),
+    );
+    g++;
+  }
+};
+const row = (o, x0, x1, y, z, h, c) => {
+  if (x1 - x0 < 0.06) return;
+  strand(
+    o,
+    (u) => [x0 + (x1 - x0) * u, y, z],
+    () => [0, 1, 0],
+    h,
+    c,
+    null,
+    { off: 0, n: 20, max: 9 },
+  );
+};
+const line = (o, a, b, h, c) =>
+  strand(
+    o,
+    (u) => a.map((v, i) => v + (b[i] - v) * u),
+    () => {
+      const d = norm(add(b, a, -1));
+      return d[0] < 0 ? [d[1], -d[0], 0] : [-d[1], d[0], 0];
+    },
+    h,
+    c,
+    null,
+    { off: 0, n: 20, max: 9 },
+  );
+const hp = (u, k) => {
+    const t = u * 6.2832;
+    return [
+      k * Math.pow(Math.sin(t), 3),
+      (k * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))) / 16 -
+        0.1,
+    ];
+  },
+  S0 = 0.33;
+const inH = (x, y, k) => {
+  let c = false;
+  for (let i = 0, j = 59; i < 60; j = i++) {
+    const p = hp(i / 60, k),
+      q = hp(j / 60, k);
+    if (p[1] > y != q[1] > y && x < ((q[0] - p[0]) * (y - p[1])) / (q[1] - p[1]) + p[0]) c = !c;
+  }
+  return c;
+};
+const hearts = (o) => {
+  for (const k of [S0, S0 * 0.87])
+    for (const h of [0, 0.5])
+      strand(
+        o,
+        (u) => [...hp(h + 0.012 + u * 0.476, k), 0.16],
+        (u) => {
+          const p = hp(h + 0.012 + u * 0.476, k);
+          return norm([p[0], p[1] + 0.12, 0]);
+        },
+        0.03,
+        () => [1, 0.95, 0.97],
+        null,
+        { off: 0, n: 90, max: 4.6 },
+      );
+  for (let y = -0.4; y < 0.24; y += 0.04) {
+    let x0 = null;
+    for (let x = -0.4; x <= 0.41; x += 0.01) {
+      const q = inH(x, y, S0 * 0.76);
+      if (q && x0 === null) x0 = x;
+      if (!q && x0 !== null) {
+        row(o, x0, x, y, 0.16, 0.03, () => [1, 0.5, 0.64]);
+        x0 = null;
+      }
+    }
+  }
+};
+const W2 = 1.22,
+  H2 = 0.8,
+  WN = [0.5, 0.03, 0.13],
+  PK = [1, 0.34, 0.52],
+  LT = [1, 0.78, 0.85];
+const envW = () => {
+  seed = 4242;
+  const A = [],
+    B = [],
+    put = (l, m) =>
+      l.forEach((w) => {
+        A.push(w);
+        B.push(m(w));
+      }),
+    body = [],
+    flap = [],
+    hrt = [],
+    n = 26;
+  for (let i = 0; i < n; i++) {
+    const y = -H2 + (2 * H2 * (i + 0.5)) / n;
+    row(body, -W2, W2, y, 0, 0.056, (u) => {
+      const x = (u * 2 - 1) * W2;
+      return y + H2 < (1 - Math.abs(x) / W2) * H2 * 1.05 ? [0.62, 0.05, 0.17] : WN;
+    });
+  }
+  for (const d of [-0.012, 0.018]) {
+    line(body, [-W2, -H2 + d, 0.03], [W2, -H2 + d, 0.03], 0.044, () => PK);
+    line(body, [-W2 + d, -H2, 0.03], [-W2 + d, H2, 0.03], 0.044, () => PK);
+    line(body, [W2 + d, -H2, 0.03], [W2 + d, H2, 0.03], 0.044, () => PK);
+  }
+  line(body, [-W2, -H2, 0.03], [-0.1, 0.02, 0.03], 0.04, () => PK);
+  line(body, [0.1, 0.02, 0.03], [W2, -H2, 0.03], 0.04, () => PK);
+  line(flap, [-W2, H2, 0.05], [W2, H2, 0.05], 0.044, () => PK);
+  for (let i = 0; i < 18; i++) {
+    const v = (i + 0.5) / 18;
+    row(flap, -W2 * (1 - v), W2 * (1 - v), H2 - v * 0.98, 0.06, 0.046, () => [0.8, 0.1, 0.26]);
+  }
+  for (const d of [0, 0.022]) {
+    line(flap, [-W2, H2 - d, 0.08], [0, H2 - 1 - d, 0.08], 0.046, () => LT);
+    line(flap, [0, H2 - 1 - d, 0.08], [W2, H2 - d, 0.08], 0.046, () => LT);
+  }
+  hearts(hrt);
+  put(body, (w) => w);
+  const fo = (w) => ({
+    ...w,
+    p: [w.p[0], H2 + (H2 - w.p[1]) * 0.97, -0.12],
+    T: [w.T[0], -w.T[1], w.T[2]],
+    c: w.c[1] > 0.5 ? [1, 0.5, 0.66] : [0.46, 0.04, 0.14],
+  });
+  flap.forEach((w) => {
+    A.push(inH(w.p[0], w.p[1], S0 * 1.1) ? { ...w, c: [0, 0, 0], p: [w.p[0], w.p[1], -0.02] } : w);
+    B.push(fo(w));
+  });
+  const vee = [];
+  for (const d of [0, 0.02]) {
+    line(vee, [-W2, H2 - d, 0.03], [0, -0.05 - d, 0.05], 0.046, () => [1, 0.5, 0.66]);
+    line(vee, [0, -0.05 - d, 0.05], [W2, H2 - d, 0.03], 0.046, () => [1, 0.5, 0.66]);
+  }
+  vee.forEach((w) => {
+    A.push({ ...w, c: [0, 0, 0], p: [w.p[0], w.p[1], -0.02] });
+    B.push(w);
+  });
+  /* свет внутри: яркие слова видны, когда открыт */
+  const inn = [];
+  for (let i = 0; i < 13; i++) {
+    const y = 0.02 + i * 0.06,
+      l = Math.min(1.1, ((y + 0.02) / (H2 + 0.05)) * W2);
+    row(inn, -l, l, y, 0.02, 0.046, () => [1, 0.86, 0.9]);
+  }
+  inn.forEach((w) => {
+    A.push({ ...w, c: [0, 0, 0], p: [w.p[0] * 0.9, w.p[1] * 0.45 - 0.3, -0.03] });
+    B.push(w);
+  });
+  put(hrt, (w) => ({
+    ...w,
+    p: [w.p[0] * 3.2, w.p[1] * 3.2 + 0.2, 1.1],
+    c: [1, 0.55, 0.68],
+    h: 0.001,
+  }));
+  const c = [];
+  cloud(c, 1500, [1.7, 1.45, 0.15], [-9, 3], 0.9);
+  put(c, (w) => w);
+  window.nenv = A.length;
+  return [A, B];
+};
+
+/* имя из слов */
+const nameShape = (txt, pal, width = 2.75) => {
+  seed = 333;
+  const CWd = 1500,
+    CH = 900,
+    a = document.createElement("canvas");
+  a.width = CWd;
+  a.height = CH;
+  const x = a.getContext("2d", { willReadFrequently: true });
+  let fs = 400;
+  x.font = `400 ${fs}px ${window.NF || "Love"}`;
+  let m = x.measureText(txt);
+  let bw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight,
+    bh = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+  const k = Math.min(1360 / bw, 780 / bh);
+  fs *= k;
+  x.font = `400 ${fs}px ${window.NF || "Love"}`;
+  m = x.measureText(txt);
+  bw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+  bh = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+  x.fillStyle = x.strokeStyle = "#fff";
+  x.lineWidth = 16;
+  x.lineJoin = "round";
+  const ox = (CWd - bw) / 2 + m.actualBoundingBoxLeft,
+    oy = (CH - bh) / 2 + m.actualBoundingBoxAscent;
+  x.fillText(txt, ox, oy);
+  x.strokeText(txt, ox, oy);
+  const D = x.getImageData(0, 0, CWd, CH).data,
+    on = (X, Y) =>
+      X >= 0 && Y >= 0 && X < CWd && Y < CH && D[((Y | 0) * CWd + (X | 0)) * 4 + 3] > 120,
+    pt = [];
+  for (let Y = 0; Y < CH; Y += 2) for (let X = 0; X < CWd; X += 2) if (on(X, Y)) pt.push([X, Y]);
+  const u = width / bw,
+    o = [];
+  let tr = 0;
+  while (o.length < 3000 && tr < 40000) {
+    tr++;
+    const q = pt[(R() * pt.length) | 0];
+    let sx = 0,
+      sy = 0,
+      xx = 0,
+      yy = 0,
+      xy = 0,
+      n = 0;
+    const r = 34;
+    for (let i = -r; i <= r; i += 5)
+      for (let j = -r; j <= r; j += 5)
+        if (i * i + j * j <= r * r && on(q[0] + i, q[1] + j)) {
+          sx += i;
+          sy += j;
+          xx += i * i;
+          yy += j * j;
+          xy += i * j;
+          n++;
+        }
+    if (n < 6) continue;
+    xx = xx / n - (sx / n) ** 2;
+    yy = yy / n - (sy / n) ** 2;
+    xy = xy / n - (sx * sy) / n / n;
+    let an = 0.5 * Math.atan2(2 * xy, xx - yy) + (R() - 0.5) * 0.34;
+    const f = pick(7),
+      h = 0.04 + 0.026 * R(),
+      w = (h * f.as) / u / 2,
+      c = Math.cos(an),
+      s = Math.sin(an);
+    if (
+      !on(q[0] + c * w * 0.72, q[1] + s * w * 0.72) ||
+      !on(q[0] - c * w * 0.72, q[1] - s * w * 0.72)
+    ) {
+      if (R() < 0.93) continue;
+    }
+    const b = R(),
+      z = (R() - 0.5) * 0.16;
+    o.push({
+      p: [(q[0] - CWd / 2) * u, -(q[1] - CH / 2) * u, z],
+      T: [c, -s, 0],
+      N: [0, 0, 1],
+      c: mv(pal[0], pal[1], Math.min(1, b * b * 0.8)),
+      h,
+      f,
+    });
+  }
+  for (let i = 0; i < 420; i++) {
+    const f = pick(),
+      b = R();
+    o.push({
+      p: [(R() - 0.5) * 4.2, (R() - 0.5) * 5.2, -R() * 1.6],
+      T: norm([1, (R() - 0.5) * 0.5, 0]),
+      N: [0, 0, 1],
+      c: pal[0].map((z) => z * (0.18 + 0.4 * b * b)),
+      h: 0.03 + 0.02 * R(),
+      f,
+    });
+  }
+  return o;
+};
+const heartW = () => {
+  seed = 99;
+  const o = [],
+    K = 1.25,
+    h = 0.104;
+  for (let z = 0; z <= 1; z++)
+    for (let y = -1.5; y < 1.2; y += h * 1.05) {
+      let a = null;
+      for (let x = -1.35; x <= 1.36; x += 0.02) {
+        const q = inH(x, y, K * (z ? 0.93 : 1));
+        if (q && a === null) a = x;
+        if (!q && a !== null) {
+          const y0 = y,
+            z0 = z * 0.16;
+          strand(
+            o,
+            (u) => [a + (x - a) * u, y0, z0],
+            () => [0, 1, 0],
+            h * 0.95,
+            (u) => {
+              const e = Math.min(u, 1 - u) * (x - a);
+              return e < 0.12 ? [1, 0.86, 0.9] : [0.95, 0.1 + 0.25 * R(), 0.28 + 0.2 * R()];
+            },
+            null,
+            { off: 0, n: 16, max: 9 },
+          );
+          a = null;
+        }
+      }
+    }
+  for (const k of [1, 1.05])
+    strand(
+      o,
+      (u) => [...hp(0.012 + u * 0.976, K * k), 0.06],
+      (u) => {
+        const p = hp(0.012 + u * 0.976, K * k);
+        return norm([p[0], p[1] + 0.12, 0]);
+      },
+      0.06,
+      () => [1, 0.9, 0.93],
+      null,
+      { off: 0, n: 120, max: 6 },
+    );
+  return o;
+};
+let EV;
+const ev = (i) => (EV ??= envW())[i];
+Object.assign(KIND, { env: () => ev(0), envo: () => ev(1), heart: heartW });
+Object.assign(VIEW, {
+  env: { zoom: 0.8, pitch: 0.04, dy: 0.0 },
+  envo: { zoom: 0.86, pitch: 0.04, dy: -0.05 },
+  heart: { zoom: 0.95, pitch: 0.05, dy: 0.06 },
+  name: { zoom: 0.98, pitch: 0, dy: 0.02 },
+});
+/* имя каждый раз новое */
+window.setName = (t) => {
+  delete SH.name;
+  KIND.name = () =>
+    nameShape(
+      t,
+      [
+        [1, 0.3, 0.48],
+        [1, 0.93, 0.95],
+      ],
+      2.7,
+    );
+  Flower.set("name");
+};
+
+// start: wait for the font, grow the bouquet, then replay it
+const fitView = () => {
+  Flower.scale = innerWidth > innerHeight ? 1 : 1.06;
+  Flower.cy = -0.04;
+};
+document.fonts
+  .load("46px Mazzard", "love люблю")
+  .catch(() => {})
+  .then(() => {
+    Flower.init(
+      "lilii-r",
+      WORDS.flatMap((w, i) => (i % 2 ? [w, NAME] : [w])),
+    );
+    SV.tag = "\u2665\ufe0e";
+    fitView();
+    addEventListener("resize", fitView);
+    Flower.start();
+    setInterval(() => document.hidden || Flower.start(), 26000);
+  });
+</script>
+<style>
+@font-face{font-family:Mazzard;src:url(data:font/woff2;base64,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)}
+</style>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"b6198bcbb3d4424d8afebd63c9dc2a1b","r":1,"spa":2}' crossorigin="anonymous"></script>
+</html>

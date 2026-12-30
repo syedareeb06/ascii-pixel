@@ -198,18 +198,52 @@ body.is-entered .sidebar {
   to { opacity: 1; transform: translateX(0); }
 }
 
-/* Exact 16:9 embedded Knight 2027 canvas frame */
-.knight-frame {
-  width: min(100%, calc((100vh - 186px) * 1.7778));
-  aspect-ratio: 16 / 9;
+/* Exact embedded WebGL / 4K template frames */
+.tpl-frame {
   border: none;
-  border-radius: 8px;
+  border-radius: 10px;
   background: #000;
   display: block;
+  transition: opacity 0.35s ease;
 }
 
-body.mode-viewer .knight-frame {
-  width: min(96vw, calc((100vh - 140px) * 1.7778));
+.tpl-frame.ratio-wide {
+  width: min(100%, calc((100vh - 186px) * 1.7778));
+  aspect-ratio: 16 / 9;
+}
+
+.tpl-frame.ratio-tall {
+  height: min(calc(100vh - 178px), 780px);
+  width: auto;
+  max-width: 100%;
+  aspect-ratio: 9 / 16;
+}
+
+.tpl-frame.ratio-full {
+  width: min(100%, 960px);
+  height: min(calc(100vh - 178px), 720px);
+}
+
+body.mode-viewer .tpl-frame.ratio-wide {
+  width: min(96vw, calc((100vh - 120px) * 1.7778));
+}
+
+body.mode-viewer .tpl-frame.ratio-tall {
+  height: min(calc(100vh - 110px), 92vh);
+}
+
+body.mode-viewer .tpl-frame.ratio-full {
+  width: min(96vw, 1180px);
+  height: min(calc(100vh - 110px), 88vh);
+}
+
+@media (max-width: 1020px) {
+  .tpl-frame.ratio-tall {
+    height: min(62vh, 560px);
+  }
+  .tpl-frame.ratio-full {
+    height: min(56vh, 480px);
+  }
 }
 
 /* ---------- Topbar ---------- */
