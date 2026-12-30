@@ -257,6 +257,23 @@
       },
       promptFields: ["name", "line1"],
     },
+    {
+      id: "living-ascii",
+      title: "Living ASCII Portrait",
+      shortTitle: "Living ASCII",
+      glow: "125, 211, 252",
+      accent: "#7dd3fc",
+      desc: "Breathing, blinking ASCII portrait with wind-blown hair, gaze tracking & click ripples",
+      defaults: {
+        name: "You",
+        words: "",
+        line1: "",
+        line2: "",
+        line3: "",
+        letter: "",
+      },
+      promptFields: ["name"],
+    },
   ];
 
   // Deterministic pseudo-random helper so every bouquet looks lush and consistent

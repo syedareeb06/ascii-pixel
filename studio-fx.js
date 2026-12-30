@@ -38,7 +38,8 @@
     fireworks: { accent: "#fbbf24", hsl: "43deg 96% 56%",  g1: "#fbbf24", g2: "#fb7185", g3: "#38bdf8", rgb: "253, 230, 170" },
     cupid:     { accent: "#ff85be", hsl: "332deg 100% 76%", g1: "#ff85be", g2: "#fde68a", g3: "#c084fc", rgb: "255, 204, 228" },
     drone:     { accent: "#7dd3fc", hsl: "199deg 95% 74%",  g1: "#38bdf8", g2: "#c084fc", g3: "#fbbf24", rgb: "186, 230, 253" },
-    chest:     { accent: "#fbbf24", hsl: "43deg 96% 56%",   g1: "#fbbf24", g2: "#ff85be", g3: "#7dd3fc", rgb: "253, 230, 170" },
+    chest:          { accent: "#fbbf24", hsl: "43deg 96% 56%",   g1: "#fbbf24", g2: "#ff85be", g3: "#7dd3fc", rgb: "253, 230, 170" },
+    "living-ascii": { accent: "#7dd3fc", hsl: "199deg 95% 74%",  g1: "#7dd3fc", g2: "#e4e4ec", g3: "#c084fc", rgb: "200, 232, 255" },
   };
 
   let activeTheme = THEMES.mono;

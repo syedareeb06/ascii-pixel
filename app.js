@@ -257,8 +257,9 @@
     sakura:    { file: "tpl/sakura.html",    ratio: "ratio-full", label: "Sakura Blossom Tree · Tap Petals" },
     fireworks: { file: "tpl/fireworks.html", ratio: "ratio-full", label: "Lanterns & Fireworks · Name Sky" },
     cupid:     { file: "tpl/cupid.html",     ratio: "ratio-full", label: "Cupid String Portrait (@aiwithaarzoo)" },
-    drone:     { file: "tpl/drone.html",     ratio: "ratio-full", label: "Drone Light Show (@aiwithaarzoo)" },
-    chest:     { file: "tpl/chest.html",     ratio: "ratio-full", label: "Sparkle Wireframe Gift Chest" },
+    drone:          { file: "tpl/drone.html",        ratio: "ratio-full", label: "Drone Light Show (@aiwithaarzoo)" },
+    chest:          { file: "tpl/chest.html",        ratio: "ratio-full", label: "Sparkle Wireframe Gift Chest" },
+    "living-ascii": { file: "tpl/living-ascii.html", ratio: "ratio-full", label: "Living ASCII Portrait (MIT · @aiwithaarzoo)" },
   };
 
   let tplReloadTimer = null;
@@ -302,7 +303,7 @@
     if (state.tpl.line2) params.set("l2", state.tpl.line2);
     if (state.tpl.line3) params.set("l3", state.tpl.line3);
     if (state.tpl.letter) params.set("letter", state.tpl.letter);
-    if (id === "cupid") params.set("embed", "1");
+    if (id === "cupid" || id === "living-ascii") params.set("embed", "1");
     const qs = params.toString();
     return qs ? `${info.file}?${qs}` : info.file;
   }
@@ -1167,6 +1168,7 @@
       cupid: 21.0,
       drone: 14.0,
       chest: 7.0,
+      "living-ascii": 9.0,
     };
     return map[id] || 8.0;
   }
@@ -2437,6 +2439,34 @@
         showToast("Sending your photo to 28 tiny pink cupids!", "success");
       } else {
         showToast("Cupid Strings opened — tap Upload inside or drop a photo!");
+      }
+    });
+    $("btnSendToLiving")?.addEventListener("click", () => {
+      let dataUrl = "";
+      if (state.rawSourceEl) {
+        try {
+          const c = document.createElement("canvas");
+          const sw = state.rawSourceW || state.rawSourceEl.width;
+          const sh = state.rawSourceH || state.rawSourceEl.height;
+          const sc = Math.min(1, 720 / Math.max(sw, sh));
+          c.width = Math.max(2, Math.round(sw * sc));
+          c.height = Math.max(2, Math.round(sh * sc));
+          c.getContext("2d").drawImage(state.rawSourceEl, 0, 0, c.width, c.height);
+          dataUrl = c.toDataURL("image/png");
+        } catch (_e) {}
+      }
+      selectTemplate("living-ascii", true);
+      if (dataUrl) {
+        const send = () => {
+          try {
+            knightFrame.contentWindow?.postMessage({ type: "living-photo", dataUrl }, "*");
+          } catch (_e) {}
+        };
+        knightFrame.addEventListener("load", send, { once: true });
+        setTimeout(send, 550);
+        showToast("Photo sent to Living ASCII — tap Eye icon (C) to calibrate blinking!", "success");
+      } else {
+        showToast("Living ASCII opened — move cursor, click ripples, or upload a photo!");
       }
     });
     btnDownloadVideo?.addEventListener("click", recordAsciiVideo);
