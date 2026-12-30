@@ -36,6 +36,9 @@
     galaxy:    { accent: "#ff66b2", hsl: "330deg 100% 70%", g1: "#ff4f9e", g2: "#a78bfa", g3: "#38bdf8", rgb: "255, 200, 232" },
     sakura:    { accent: "#ffb3d1", hsl: "336deg 100% 85%", g1: "#ff99ca", g2: "#fecdd3", g3: "#c084fc", rgb: "255, 218, 234" },
     fireworks: { accent: "#fbbf24", hsl: "43deg 96% 56%",  g1: "#fbbf24", g2: "#fb7185", g3: "#38bdf8", rgb: "253, 230, 170" },
+    cupid:     { accent: "#ff85be", hsl: "332deg 100% 76%", g1: "#ff85be", g2: "#fde68a", g3: "#c084fc", rgb: "255, 204, 228" },
+    drone:     { accent: "#7dd3fc", hsl: "199deg 95% 74%",  g1: "#38bdf8", g2: "#c084fc", g3: "#fbbf24", rgb: "186, 230, 253" },
+    chest:     { accent: "#fbbf24", hsl: "43deg 96% 56%",   g1: "#fbbf24", g2: "#ff85be", g3: "#7dd3fc", rgb: "253, 230, 170" },
   };
 
   let activeTheme = THEMES.mono;

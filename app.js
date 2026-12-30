@@ -256,6 +256,9 @@
     galaxy:    { file: "tpl/galaxy.html",    ratio: "ratio-full", label: "3D Heart Galaxy · Drag & Click" },
     sakura:    { file: "tpl/sakura.html",    ratio: "ratio-full", label: "Sakura Blossom Tree · Tap Petals" },
     fireworks: { file: "tpl/fireworks.html", ratio: "ratio-full", label: "Lanterns & Fireworks · Name Sky" },
+    cupid:     { file: "tpl/cupid.html",     ratio: "ratio-full", label: "Cupid String Portrait (@aiwithaarzoo)" },
+    drone:     { file: "tpl/drone.html",     ratio: "ratio-full", label: "Drone Light Show (@aiwithaarzoo)" },
+    chest:     { file: "tpl/chest.html",     ratio: "ratio-full", label: "Sparkle Wireframe Gift Chest" },
   };
 
   let tplReloadTimer = null;
@@ -299,6 +302,7 @@
     if (state.tpl.line2) params.set("l2", state.tpl.line2);
     if (state.tpl.line3) params.set("l3", state.tpl.line3);
     if (state.tpl.letter) params.set("letter", state.tpl.letter);
+    if (id === "cupid") params.set("embed", "1");
     const qs = params.toString();
     return qs ? `${info.file}?${qs}` : info.file;
   }
@@ -1160,6 +1164,9 @@
       galaxy: 7.0,
       sakura: 8.0,
       fireworks: 8.0,
+      cupid: 21.0,
+      drone: 14.0,
+      chest: 7.0,
     };
     return map[id] || 8.0;
   }
@@ -2404,6 +2411,34 @@
       applyReelPreset(btn.dataset.preset);
     });
     $("btnDemoPortrait")?.addEventListener("click", loadDemoPortrait);
+    $("btnSendToCupid")?.addEventListener("click", () => {
+      let dataUrl = "";
+      if (state.rawSourceEl) {
+        try {
+          const c = document.createElement("canvas");
+          const sw = state.rawSourceW || state.rawSourceEl.width;
+          const sh = state.rawSourceH || state.rawSourceEl.height;
+          const sc = Math.min(1, 560 / Math.max(sw, sh));
+          c.width = Math.max(2, Math.round(sw * sc));
+          c.height = Math.max(2, Math.round(sh * sc));
+          c.getContext("2d").drawImage(state.rawSourceEl, 0, 0, c.width, c.height);
+          dataUrl = c.toDataURL("image/jpeg", 0.9);
+        } catch (_e) {}
+      }
+      selectTemplate("cupid", true);
+      if (dataUrl) {
+        const send = () => {
+          try {
+            knightFrame.contentWindow?.postMessage({ type: "cupid-photo", dataUrl, name: state.tpl.name || "For You" }, "*");
+          } catch (_e) {}
+        };
+        knightFrame.addEventListener("load", send, { once: true });
+        setTimeout(send, 600);
+        showToast("Sending your photo to 28 tiny pink cupids!", "success");
+      } else {
+        showToast("Cupid Strings opened — tap Upload inside or drop a photo!");
+      }
+    });
     btnDownloadVideo?.addEventListener("click", recordAsciiVideo);
     btnRecordDock?.addEventListener("click", recordAsciiVideo);
     btnTplRecordSide?.addEventListener("click", recordAsciiVideo);
