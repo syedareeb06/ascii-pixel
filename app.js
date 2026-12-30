@@ -31,6 +31,10 @@
   const btnCopyTextDock = $("btnCopyTextDock");
   const btnCopyText = $("btnCopyText");
   const btnLensToggle = $("btnLensToggle");
+  const btnToggleSidebar = $("btnToggleSidebar");
+  const btnCloseSidebar = $("btnCloseSidebar");
+  const sidebarBackdrop = $("sidebarBackdrop");
+  const btnShortenUrl = $("btnShortenUrl");
 
   // Topbar mode tabs & sound
   const tabAscii = $("tabAscii");
@@ -1364,26 +1368,32 @@
   // ---------- Share Modal ----------
 
   async function generateShareLink() {
-    const base = window.location.href.split("#")[0];
+    const cleanDir = window.location.href.split("#")[0].replace(/index\.html$/i, "");
+    const giftBase = `${cleanDir.endsWith("/") ? cleanDir : cleanDir + "/"}gift.html`;
     shareSizePill.textContent = "Generating…";
     shareSizePill.className = "pill";
+    if (btnShortenUrl) {
+      btnShortenUrl.disabled = false;
+      btnShortenUrl.textContent = "Shorten URL";
+    }
 
     if (state.activeApp === "templates") {
       compactShareWrap.hidden = true;
       const token = await Codec.encodeTemplate(state.tpl);
-      const url = `${base}#t=${token}`;
+      const url = `${giftBase}#t=${token}`;
       state.latestShareUrl = url;
       shareUrlInput.value = url;
       promptOutput.value = WT.buildPromptText(state.tpl);
       shareSizePill.textContent = `Tiny Link · ${url.length} chars (Never expires)`;
       shareHint.textContent =
-        "Recipients see a splash screen with their name & an Open button before the animation blooms!";
+        "Opens straight into a clean, zero-editor gift view with their name & Open button!";
     } else {
       compactShareWrap.hidden = false;
       if (!state.currentFrame) return;
       let frameToEncode = state.currentFrame;
       if (chkCompactShare.checked && state.sourceEl && state.sourceW && state.sourceH) {
-        const maxCols = state.settings.colorMode === "rgb" ? 72 : 104;
+        // Keep crisp high detail even on mobile phones!
+        const maxCols = state.settings.colorMode === "rgb" ? 80 : 108;
         if (state.settings.cols > maxCols) {
           frameToEncode = Engine.convertSourceToAscii(
             state.sourceEl,
@@ -1397,7 +1407,7 @@
         ...state.settings,
         faceBox: state.lastFaceBox,
       });
-      const url = `${base}#s=${token}`;
+      const url = `${giftBase}#s=${token}`;
       state.latestShareUrl = url;
       shareUrlInput.value = url;
       promptOutput.value = [
@@ -1512,6 +1522,7 @@
     syncSoundUI(false);
     recipientSplash.hidden = true;
     state.viewMode = "studio";
+    document.documentElement.classList.remove("is-viewer-boot");
     document.body.classList.remove("mode-viewer");
     document.body.classList.add("mode-studio");
     viewerBar.hidden = true;
@@ -1575,6 +1586,48 @@
         }
       });
     }
+
+    function setSidebarOpen(open) {
+      document.body.classList.toggle("sidebar-closed", !open);
+      btnToggleSidebar?.setAttribute("aria-expanded", String(open));
+      Sounds?.play("tink");
+    }
+    btnToggleSidebar?.addEventListener("click", () => {
+      setSidebarOpen(document.body.classList.contains("sidebar-closed"));
+    });
+    btnCloseSidebar?.addEventListener("click", () => setSidebarOpen(false));
+    sidebarBackdrop?.addEventListener("click", () => setSidebarOpen(false));
+    // Start with clean full-screen stage on phones/tablets; drawer slides out on tap
+    if (window.matchMedia?.("(max-width: 1020px)").matches) {
+      document.body.classList.add("sidebar-closed");
+      btnToggleSidebar?.setAttribute("aria-expanded", "false");
+    }
+
+    btnShortenUrl?.addEventListener("click", async () => {
+      if (!state.latestShareUrl) return;
+      btnShortenUrl.disabled = true;
+      btnShortenUrl.textContent = "Shortening…";
+      try {
+        const api = `https://is.gd/create.php?format=json&url=${encodeURIComponent(state.latestShareUrl)}`;
+        const res = await fetch(api);
+        const data = await res.json();
+        if (data?.shorturl) {
+          state.latestShareUrl = data.shorturl;
+          shareUrlInput.value = data.shorturl;
+          shareSizePill.textContent = `Short Link · ${data.shorturl.length} chars`;
+          shareSizePill.className = "pill";
+          Sounds?.play("confetti");
+          showToast("Short link ready!", "success");
+          btnShortenUrl.textContent = "Shortened!";
+          return;
+        }
+        throw new Error(data?.errormessage || "Too long for shortener");
+      } catch (_err) {
+        btnShortenUrl.disabled = false;
+        btnShortenUrl.textContent = "Shorten URL";
+        showToast("Link too long for free shortener — toggle Shorten link or use Save Card!", "error");
+      }
+    });
 
     tabAscii.addEventListener("click", () => switchApp("ascii"));
     tabTemplates.addEventListener("click", () => switchApp("templates"));
