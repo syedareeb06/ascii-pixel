@@ -163,6 +163,52 @@
     return out.split("\n");
   }
 
+  // High-precision 24-bit RGB packing (exact match to editor colors, compresses tightly with deflate-raw!)
+  function packColors24(lines, colors) {
+    if (!colors || !colors.length) return "";
+    const out = [];
+    for (let r = 0; r < lines.length; r++) {
+      const line = lines[r];
+      const rowColors = colors[r];
+      if (!rowColors) continue;
+      for (let c = 0; c < line.length; c++) {
+        if (line[c] === " ") continue;
+        const rgb = rowColors[c];
+        if (!rgb) {
+          out.push(245, 245, 247);
+        } else {
+          out.push(rgb[0] & 255, rgb[1] & 255, rgb[2] & 255);
+        }
+      }
+    }
+    return bytesToBase64Url(new Uint8Array(out));
+  }
+
+  function unpackColors24(lines, packedB64) {
+    if (!packedB64) return null;
+    const raw = base64UrlToBytes(packedB64);
+    const colors = [];
+    let idx = 0;
+    for (let r = 0; r < lines.length; r++) {
+      const line = lines[r];
+      const row = new Array(line.length);
+      for (let c = 0; c < line.length; c++) {
+        if (line[c] === " ") {
+          row[c] = null;
+          continue;
+        }
+        if (idx + 2 < raw.length) {
+          row[c] = [raw[idx], raw[idx + 1], raw[idx + 2]];
+          idx += 3;
+        } else {
+          row[c] = [245, 245, 247];
+        }
+      }
+      colors.push(row);
+    }
+    return colors;
+  }
+
   async function encodePayload(frame, options) {
     const payload = {
       v: 3,
@@ -188,7 +234,11 @@
       ];
     }
     if (options.colorMode === "rgb" && frame.colors) {
-      payload.rgb = packColors12(frame.lines, frame.colors);
+      if (options.compactColors) {
+        payload.rgb = packColors12(frame.lines, frame.colors);
+      } else {
+        payload.rgb24 = packColors24(frame.lines, frame.colors);
+      }
     }
     return encodeJson(payload);
   }
@@ -207,7 +257,11 @@
       cols: Number(data.w || data.cols) || lines[0].length,
       rows: Number(data.rows) || lines.length,
       lines,
-      colors: data.rgb ? unpackColors12(lines, data.rgb) : null,
+      colors: data.rgb24
+        ? unpackColors24(lines, data.rgb24)
+        : data.rgb
+        ? unpackColors12(lines, data.rgb)
+        : null,
     };
     const faceBox =
       Array.isArray(data.fb) && data.fb.length === 4

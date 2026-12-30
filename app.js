@@ -1494,8 +1494,8 @@
       if (!state.currentFrame) return;
       let frameToEncode = state.currentFrame;
       if (chkCompactShare.checked && state.sourceEl && state.sourceW && state.sourceH) {
-        // Keep crisp high detail even on mobile phones!
-        const maxCols = state.settings.colorMode === "rgb" ? 80 : 108;
+        // Optional lighter link while still keeping sharp portrait detail
+        const maxCols = state.settings.colorMode === "rgb" ? 104 : 116;
         if (state.settings.cols > maxCols) {
           frameToEncode = Engine.convertSourceToAscii(
             state.sourceEl,
@@ -1508,6 +1508,7 @@
       const token = await Codec.encodePayload(frameToEncode, {
         ...state.settings,
         faceBox: state.lastFaceBox,
+        compactColors: chkCompactShare.checked,
       });
       const url = `${base}#s=${token}`;
       state.latestShareUrl = url;
@@ -1521,8 +1522,8 @@
         .filter(Boolean)
         .join("\n");
       const kb = (url.length / 1024).toFixed(1);
-      shareSizePill.textContent = `Ready · ${kb} KB (${frameToEncode.cols}×${frameToEncode.rows})`;
-      shareSizePill.className = url.length <= 6500 ? "pill" : "pill warn";
+      shareSizePill.textContent = `Exact Match · ${kb} KB (${frameToEncode.cols}×${frameToEncode.rows})`;
+      shareSizePill.className = url.length <= 12000 ? "pill" : "pill warn";
       shareHint.textContent =
         "Compressed privately inside the URL hash (#s=...). Works forever on GitHub Pages with zero server.";
     }
