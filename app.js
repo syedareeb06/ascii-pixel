@@ -367,6 +367,7 @@
     btnCopyText.querySelector("span").textContent = isTpl ? "Copy Prompt" : "Copy Text";
 
     if (isTpl) {
+      if (state.isRecording) stopActiveRecording();
       stopWebcam();
       stopReveal();
       stopVideoLoop();
@@ -963,20 +964,78 @@
     [btnDownloadVideo, btnRecordDock, btnViewerVideo].forEach((b) => {
       b?.classList.toggle("is-recording", active);
     });
-    if (btnVideoExportLabel) btnVideoExportLabel.textContent = active ? labelText : "Record & Share Video";
+    if (btnVideoExportLabel) btnVideoExportLabel.textContent = active ? labelText : "Save Transition Video";
     if (dockRecordLabel) dockRecordLabel.textContent = active ? labelText : "Video";
     if (viewerVideoLabel) viewerVideoLabel.textContent = active ? labelText : "Save Video";
   }
 
+  // Exact duration covering the FULL intro → transition → crisp final reveal hold
+  function getTransitionDurationSec(mode) {
+    const map = {
+      vortex: 4.8,
+      rain: 5.0,
+      split: 4.4,
+      numbers: 6.0,
+      "numbers-reel": 6.0,
+      eye: 5.6,
+      "eye-reel": 5.6,
+      assemble: 4.8,
+      wave: 4.4,
+      glitch: 4.6,
+      "glitch-decode": 4.6,
+      halftone: 4.4,
+      type: 4.8,
+      matrix: 4.4,
+      scan: 4.0,
+      zoom: 4.8,
+      reel: 5.8,
+      cycle: 16.0, // Captures 3 full transitions back-to-back!
+      none: 3.5,
+    };
+    return map[mode] || 5.0;
+  }
+
+  let activeRecorder = null;
+  let activeRecordTimer = null;
+  let activeCountTimer = null;
+
+  function stopActiveRecording() {
+    if (activeCountTimer) {
+      clearInterval(activeCountTimer);
+      activeCountTimer = null;
+    }
+    if (activeRecordTimer) {
+      clearTimeout(activeRecordTimer);
+      activeRecordTimer = null;
+    }
+    if (activeRecorder && activeRecorder.state === "recording") {
+      activeRecorder.stop();
+    }
+  }
+
   function recordAsciiVideo() {
     if (state.activeApp === "templates") {
-      showToast("Switch to Photo / Video ASCII to record a transition video!");
+      showToast("Switch to Photo / Video ASCII to download a transition video!");
       return;
     }
-    if (state.isRecording) return;
+    // Clicking again while recording stops & downloads early cleanly
+    if (state.isRecording) {
+      stopActiveRecording();
+      return;
+    }
     if (typeof MediaRecorder === "undefined" || !canvas.captureStream) {
       showToast("Video recording is not supported in this browser.", "error");
       return;
+    }
+    if (!state.currentFrame) {
+      showToast("Upload or paste a photo first!", "error");
+      return;
+    }
+
+    // Turn off FocusLens during capture so no cursor circle is baked in
+    if (btnLensToggle?.classList.contains("is-active")) {
+      FX?.setLens?.(false);
+      btnLensToggle.classList.remove("is-active");
     }
 
     // Prefer native MP4 (WhatsApp/Instagram ready!) when supported, else crisp WebM
@@ -995,76 +1054,103 @@
       }
     }) || { mime: "", ext: "webm" };
 
-    const sec = Math.max(4, Math.min(12, Number(selVideoDuration?.value) || (state.settings.reveal === "cycle" ? 10 : 6)));
+    const durVal = selVideoDuration?.value || "auto";
+    const sec = durVal === "auto"
+      ? getTransitionDurationSec(state.settings.reveal)
+      : Math.max(3, Math.min(20, Number(durVal) || 6));
+    const displaySec = Math.ceil(sec);
 
-    let stream;
-    try {
-      stream = canvas.captureStream(30);
-    } catch (_err) {
-      showToast("Could not capture canvas stream.", "error");
-      return;
-    }
-
-    const opts = picked.mime ? { mimeType: picked.mime, videoBitsPerSecond: 3800000 } : { videoBitsPerSecond: 3800000 };
-    let recorder;
-    try {
-      recorder = new MediaRecorder(stream, opts);
-    } catch (_e) {
-      recorder = new MediaRecorder(stream);
-    }
-
-    const chunks = [];
-    recorder.ondataavailable = (e) => {
-      if (e.data && e.data.size > 0) chunks.push(e.data);
-    };
-    recorder.onstop = () => {
-      state.isRecording = false;
-      setRecordingUi(false);
-
-      const blob = new Blob(chunks, { type: picked.mime || chunks[0]?.type || "video/webm" });
-      if (state.recordedUrl) URL.revokeObjectURL(state.recordedUrl);
-      const url = URL.createObjectURL(blob);
-      const modeName = state.settings.reveal || "ascii";
-      state.recordedBlob = blob;
-      state.recordedUrl = url;
-      state.recordedFilename = `ascii-${modeName}-${Date.now()}.${picked.ext}`;
-
-      const kb = (blob.size / 1024).toFixed(0);
-      if (videoModalMeta) {
-        videoModalMeta.textContent = `${sec}s ${picked.ext.toUpperCase()} · ${kb} KB · Ready to download or share directly!`;
-      }
-      if (recordedVideoPreview) {
-        recordedVideoPreview.src = url;
-        recordedVideoPreview.play?.().catch(() => {});
-      }
-      if (btnShareRecordedVideo) {
-        const probe = new File([blob], state.recordedFilename, { type: blob.type });
-        btnShareRecordedVideo.hidden = !navigator.canShare?.({ files: [probe] });
-      }
-      if (videoModal) {
-        videoModal.hidden = false;
-        FX?.sweepBorderGlow(videoModal.querySelector(".modal"));
-      }
-      Sounds?.play("confetti");
-      showToast(`${sec}s ${picked.ext.toUpperCase()} transition video ready!`, "success");
-    };
+    // Restart the transition FIRST and wait 1 frame so frame 0 is clean (no stale frame!)
+    playReveal(state.currentFrame);
 
     state.isRecording = true;
-    setRecordingUi(true, `Rec ${sec}s…`);
+    setRecordingUi(true, `Rec ${displaySec}s…`);
     Sounds?.play("clasp");
-    if (state.currentFrame) playReveal(state.currentFrame);
 
-    recorder.start(120);
-    let remain = sec;
-    const countTimer = setInterval(() => {
-      remain--;
-      if (remain > 0) setRecordingUi(true, `Rec ${remain}s…`);
-      else clearInterval(countTimer);
-    }, 1000);
-    setTimeout(() => {
-      clearInterval(countTimer);
-      if (recorder.state === "recording") recorder.stop();
-    }, sec * 1000 + 180);
+    requestAnimationFrame(() => {
+      if (!state.isRecording) return;
+      let stream;
+      try {
+        stream = canvas.captureStream(30);
+      } catch (_err) {
+        state.isRecording = false;
+        setRecordingUi(false);
+        showToast("Could not capture canvas stream.", "error");
+        return;
+      }
+
+      const opts = picked.mime
+        ? { mimeType: picked.mime, videoBitsPerSecond: 4200000 }
+        : { videoBitsPerSecond: 4200000 };
+      let recorder;
+      try {
+        recorder = new MediaRecorder(stream, opts);
+      } catch (_e) {
+        recorder = new MediaRecorder(stream);
+      }
+      activeRecorder = recorder;
+
+      const chunks = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+      recorder.onstop = () => {
+        activeRecorder = null;
+        if (activeCountTimer) { clearInterval(activeCountTimer); activeCountTimer = null; }
+        if (activeRecordTimer) { clearTimeout(activeRecordTimer); activeRecordTimer = null; }
+        state.isRecording = false;
+        setRecordingUi(false);
+
+        if (!chunks.length) {
+          showToast("Video capture produced no frames — please try again.", "error");
+          return;
+        }
+
+        const blob = new Blob(chunks, { type: picked.mime || chunks[0]?.type || "video/webm" });
+        if (state.recordedUrl) URL.revokeObjectURL(state.recordedUrl);
+        const url = URL.createObjectURL(blob);
+        const modeName = state.settings.reveal || "ascii";
+        state.recordedBlob = blob;
+        state.recordedUrl = url;
+        state.recordedFilename = `ascii-${modeName}-${Date.now()}.${picked.ext}`;
+
+        // Default: auto-download the full transition video right away!
+        const a = document.createElement("a");
+        a.download = state.recordedFilename;
+        a.href = url;
+        a.click();
+
+        const kb = (blob.size / 1024).toFixed(0);
+        if (videoModalMeta) {
+          videoModalMeta.textContent = `${sec.toFixed(1)}s ${picked.ext.toUpperCase()} · ${kb} KB · Downloaded automatically! Preview or share below.`;
+        }
+        if (recordedVideoPreview) {
+          recordedVideoPreview.src = url;
+          recordedVideoPreview.play?.().catch(() => {});
+        }
+        if (btnShareRecordedVideo) {
+          const probe = new File([blob], state.recordedFilename, { type: blob.type });
+          btnShareRecordedVideo.hidden = !navigator.canShare?.({ files: [probe] });
+        }
+        if (videoModal) {
+          videoModal.hidden = false;
+          FX?.sweepBorderGlow(videoModal.querySelector(".modal"));
+        }
+        Sounds?.play("confetti");
+        showToast(`Full transition video downloaded (${picked.ext.toUpperCase()})!`, "success");
+      };
+
+      recorder.start(120);
+      let remain = displaySec;
+      activeCountTimer = setInterval(() => {
+        remain--;
+        if (remain > 0) setRecordingUi(true, `Rec ${remain}s…`);
+        else { clearInterval(activeCountTimer); activeCountTimer = null; }
+      }, 1000);
+      activeRecordTimer = setTimeout(() => {
+        stopActiveRecording();
+      }, Math.round(sec * 1000) + 180);
+    });
   }
 
   function setBgStatus(text, kind = "") {

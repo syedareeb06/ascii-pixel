@@ -378,8 +378,11 @@
       const cellH = fontSize * 1.18;
       const padX = Math.round(fontSize * 1.5);
       const padY = Math.round(fontSize * 1.4);
-      const targetW = Math.ceil(cols * cellW + padX * 2);
-      const targetH = Math.ceil(rows * cellH + padY * 2);
+      // Force even dimensions so H.264/MP4 MediaRecorder never fails or drops frames!
+      let targetW = Math.ceil(cols * cellW + padX * 2);
+      let targetH = Math.ceil(rows * cellH + padY * 2);
+      if (targetW % 2 !== 0) targetW += 1;
+      if (targetH % 2 !== 0) targetH += 1;
 
       if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
         this.canvas.width = targetW;

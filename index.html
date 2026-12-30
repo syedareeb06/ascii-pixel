@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261230d" />
-  <link rel="stylesheet" href="studio-fx.css?v=20261230d" />
+  <link rel="stylesheet" href="style.css?v=20261230e" />
+  <link rel="stylesheet" href="studio-fx.css?v=20261230e" />
   <script>
     // Zero-flash plain gift mode: hide ALL editing UI before first paint for shared links!
     (function () {
@@ -498,13 +498,15 @@
           </div>
           <div class="video-export-row">
             <select id="selVideoDuration" class="select-input video-dur-select" aria-label="Video duration">
+              <option value="auto" selected>Full FX</option>
               <option value="4">4 sec</option>
-              <option value="6" selected>6 sec</option>
+              <option value="6">6 sec</option>
               <option value="10">10 sec</option>
+              <option value="16">16 sec</option>
             </select>
-            <button type="button" class="btn btn-secondary video-rec-btn" id="btnDownloadVideo">
+            <button type="button" class="btn btn-secondary video-rec-btn" id="btnDownloadVideo" title="Records the entire transition and downloads the video automatically">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>
-              <span id="btnVideoExportLabel">Record &amp; Share Video</span>
+              <span id="btnVideoExportLabel">Save Transition Video</span>
             </button>
           </div>
           <button type="button" class="btn btn-primary btn-full" id="btnShareMain">
@@ -607,13 +609,13 @@
   <!-- Toast Container -->
   <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="codec.js?v=20261230d"></script>
-  <script src="ascii-engine.js?v=20261230d"></script>
-  <script src="ascii-reel-animator.js?v=20261230d"></script>
-  <script src="face-bg-processor.js?v=20261230d"></script>
-  <script src="word-templates.js?v=20261230d"></script>
-  <script src="studio-sounds.js?v=20261230d"></script>
-  <script src="studio-fx.js?v=20261230d"></script>
-  <script src="app.js?v=20261230d"></script>
+  <script src="codec.js?v=20261230e"></script>
+  <script src="ascii-engine.js?v=20261230e"></script>
+  <script src="ascii-reel-animator.js?v=20261230e"></script>
+  <script src="face-bg-processor.js?v=20261230e"></script>
+  <script src="word-templates.js?v=20261230e"></script>
+  <script src="studio-sounds.js?v=20261230e"></script>
+  <script src="studio-fx.js?v=20261230e"></script>
+  <script src="app.js?v=20261230e"></script>
 </body>
 </html>

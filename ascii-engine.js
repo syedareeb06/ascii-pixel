@@ -300,8 +300,11 @@
         ? Math.round(fontSize * 5.2)
         : 0;
 
-    const targetW = Math.ceil(cols * cellW + padX * 2);
-    const targetH = Math.ceil(rows * cellH + padY * 2 + footerH);
+    // Force even dimensions so MP4/WebM MediaRecorder works reliably across browsers
+    let targetW = Math.ceil(cols * cellW + padX * 2);
+    let targetH = Math.ceil(rows * cellH + padY * 2 + footerH);
+    if (targetW % 2 !== 0) targetW += 1;
+    if (targetH % 2 !== 0) targetH += 1;
 
     if (canvas.width !== targetW || canvas.height !== targetH) {
       canvas.width = targetW;
