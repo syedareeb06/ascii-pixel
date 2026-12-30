@@ -3,13 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
   <title>ASCII Studio — Photo Art &amp; Living Word Bouquets</title>
   <meta name="description" content="Turn photos & videos into crisp ASCII art, or create interactive glowing word bouquets, morphing roses, love letters & Knight 2027 cards to share with loved ones." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
-  <link rel="stylesheet" href="studio-fx.css" />
+  <link rel="stylesheet" href="style.css?v=20261230c" />
+  <link rel="stylesheet" href="studio-fx.css?v=20261230c" />
   <script>
     // Zero-flash plain gift mode: hide ALL editing UI before first paint for shared links!
     (function () {
@@ -115,6 +117,10 @@
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <span>Lens</span>
           </button>
+          <button type="button" class="dock-btn" id="btnRecordDock" title="Record & share transition video">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>
+            <span id="dockRecordLabel">Video</span>
+          </button>
           <button type="button" class="dock-btn" id="btnCopyImageDock" title="Copy rendered PNG image">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
             <span>Copy Image</span>
@@ -138,6 +144,9 @@
           </button>
           <button type="button" class="btn btn-ghost btn-sm" id="btnViewerCopy">
             <span>Copy Image</span>
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnViewerVideo">
+            <span id="viewerVideoLabel">Save Video</span>
           </button>
           <button type="button" class="btn btn-ghost btn-sm" id="btnViewerDownload">
             <span>Save PNG</span>
@@ -487,10 +496,17 @@
               <span>Code Block</span>
             </button>
           </div>
-          <button type="button" class="btn btn-secondary btn-full" id="btnDownloadVideo">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>
-            <span id="btnVideoExportLabel">Record 6s Video Reel (.webm)</span>
-          </button>
+          <div class="video-export-row">
+            <select id="selVideoDuration" class="select-input video-dur-select" aria-label="Video duration">
+              <option value="4">4 sec</option>
+              <option value="6" selected>6 sec</option>
+              <option value="10">10 sec</option>
+            </select>
+            <button type="button" class="btn btn-secondary video-rec-btn" id="btnDownloadVideo">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>
+              <span id="btnVideoExportLabel">Record &amp; Share Video</span>
+            </button>
+          </div>
           <button type="button" class="btn btn-primary btn-full" id="btnShareMain">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
             <span>Generate Shareable Link</span>
@@ -564,19 +580,40 @@
     </div>
   </div>
 
+  <!-- Recorded Transition Video Preview & Share Modal -->
+  <div class="modal-backdrop" id="videoModal" hidden role="dialog" aria-modal="true" aria-labelledby="videoModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h2 id="videoModalTitle">Transition Video Ready</h2>
+          <p class="modal-sub" id="videoModalMeta">Preview your animated reel, download it, or share it directly to WhatsApp, Instagram, or Telegram.</p>
+        </div>
+        <button type="button" class="icon-btn" id="btnCloseVideoModal" aria-label="Close video dialog">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <video id="recordedVideoPreview" class="video-preview" controls autoplay loop muted playsinline></video>
+      <div class="share-actions-row">
+        <button type="button" class="btn btn-primary btn-sm" id="btnSaveRecordedVideo">Download Video</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnShareRecordedVideo">Share Video…</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnOpenShareFromVideo">Copy Interactive Link</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Hidden Video -->
   <video id="sourceVideo" muted loop playsinline crossorigin="anonymous" hidden></video>
 
   <!-- Toast Container -->
   <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="codec.js"></script>
-  <script src="ascii-engine.js"></script>
-  <script src="ascii-reel-animator.js"></script>
-  <script src="face-bg-processor.js"></script>
-  <script src="word-templates.js"></script>
-  <script src="studio-sounds.js"></script>
-  <script src="studio-fx.js"></script>
-  <script src="app.js"></script>
+  <script src="codec.js?v=20261230c"></script>
+  <script src="ascii-engine.js?v=20261230c"></script>
+  <script src="ascii-reel-animator.js?v=20261230c"></script>
+  <script src="face-bg-processor.js?v=20261230c"></script>
+  <script src="word-templates.js?v=20261230c"></script>
+  <script src="studio-sounds.js?v=20261230c"></script>
+  <script src="studio-fx.js?v=20261230c"></script>
+  <script src="app.js?v=20261230c"></script>
 </body>
 </html>

@@ -1021,9 +1021,10 @@
     bindSpotlight(document.getElementById("uploadLabel"), 54);
     bindGlare(document.getElementById("uploadLabel"));
 
-    // BorderGlow on centerpiece stage frame & share modal
+    // BorderGlow on centerpiece stage frame & modals
     bindBorderGlow(document.getElementById("canvasFrame"));
     bindBorderGlow(document.querySelector("#shareModal .modal"));
+    bindBorderGlow(document.querySelector("#videoModal .modal"));
 
     // GlareHover on primary action buttons
     ["btnShareTop", "btnShareMain", "btnSplashOpen", "btnCreateOwn"].forEach((id) => {

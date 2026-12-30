@@ -134,9 +134,9 @@
     return JSON.parse(new TextDecoder().decode(rawBytes));
   }
 
-  // Compact Run-Length Encoding for ASCII lines (shrinks URL size by 40-70%!)
+  // Compact Run-Length Encoding for ASCII / Braille / Block chars (safe for Unicode/emoji!)
   function packLinesRle(lines) {
-    return lines.join("\n").replace(/(.)\1{3,}/g, (match, ch) => {
+    return lines.join("\n").replace(/([ -~\u2800-\u28FF\u2580-\u259F])\1{3,}/g, (match, ch) => {
       let out = "";
       let rem = match.length;
       while (rem > 0) {

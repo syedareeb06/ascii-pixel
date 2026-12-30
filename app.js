@@ -1,7 +1,7 @@
 /**
  * app.js — Unified controller for ASCII Studio:
  *   Mode 1: Photo / Video → ASCII Studio (#s=... share links)
- *   Mode 2: 7 Living Word-Art Templates inspired by slovami.uz & diamondart.dev (#t=... share links)
+ *   Mode 2: 10 Living Word-Art Templates inspired by slovami.uz & diamondart.dev (#t=... share links)
  */
 (function () {
   "use strict";
@@ -63,6 +63,18 @@
   const reelPresetGrid = $("reelPresetGrid");
   const btnDownloadVideo = $("btnDownloadVideo");
   const btnVideoExportLabel = $("btnVideoExportLabel");
+  const selVideoDuration = $("selVideoDuration");
+  const btnRecordDock = $("btnRecordDock");
+  const dockRecordLabel = $("dockRecordLabel");
+  const btnViewerVideo = $("btnViewerVideo");
+  const viewerVideoLabel = $("viewerVideoLabel");
+  const videoModal = $("videoModal");
+  const videoModalMeta = $("videoModalMeta");
+  const recordedVideoPreview = $("recordedVideoPreview");
+  const btnSaveRecordedVideo = $("btnSaveRecordedVideo");
+  const btnShareRecordedVideo = $("btnShareRecordedVideo");
+  const btnOpenShareFromVideo = $("btnOpenShareFromVideo");
+  const btnCloseVideoModal = $("btnCloseVideoModal");
   const btnPastePhoto = $("btnPastePhoto");
   const bgModeRow = $("bgModeRow");
   const bgStatusPill = $("bgStatusPill");
@@ -154,6 +166,9 @@
     shimmerRaf: null,
     timeTick: 0,
     isRecording: false,
+    recordedBlob: null,
+    recordedUrl: null,
+    recordedFilename: "ascii-reel.webm",
     webcamStream: null,
     demoEyeCanvas: null,
     rawSourceEl: null,
@@ -348,6 +363,7 @@
         btnLensToggle.classList.remove("is-active");
       }
     }
+    if (btnRecordDock) btnRecordDock.hidden = isTpl;
     btnCopyText.querySelector("span").textContent = isTpl ? "Copy Prompt" : "Copy Text";
 
     if (isTpl) {
@@ -905,9 +921,56 @@
     FX?.sweepBorderGlow(canvasFrame);
   }
 
+  function closeVideoModal() {
+    if (videoModal) videoModal.hidden = true;
+    recordedVideoPreview?.pause?.();
+  }
+
+  function downloadRecordedVideo() {
+    if (!state.recordedBlob) return;
+    const url = state.recordedUrl || URL.createObjectURL(state.recordedBlob);
+    const a = document.createElement("a");
+    a.download = state.recordedFilename;
+    a.href = url;
+    a.click();
+    Sounds?.play("bloom");
+    showToast(`Saved ${state.recordedFilename}!`, "success");
+  }
+
+  async function shareRecordedVideo() {
+    if (!state.recordedBlob) return;
+    const file = new File([state.recordedBlob], state.recordedFilename, {
+      type: state.recordedBlob.type || "video/webm",
+    });
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: "ASCII Transition Reel",
+          text: state.settings.note || "Made with ASCII Studio",
+        });
+        Sounds?.play("confetti");
+        return;
+      } catch (_err) {
+        // user cancelled or unsupported
+      }
+    }
+    downloadRecordedVideo();
+    showToast("Direct video sharing unavailable here — downloaded file instead!");
+  }
+
+  function setRecordingUi(active, labelText = "") {
+    [btnDownloadVideo, btnRecordDock, btnViewerVideo].forEach((b) => {
+      b?.classList.toggle("is-recording", active);
+    });
+    if (btnVideoExportLabel) btnVideoExportLabel.textContent = active ? labelText : "Record & Share Video";
+    if (dockRecordLabel) dockRecordLabel.textContent = active ? labelText : "Video";
+    if (viewerVideoLabel) viewerVideoLabel.textContent = active ? labelText : "Save Video";
+  }
+
   function recordAsciiVideo() {
     if (state.activeApp === "templates") {
-      showToast("Switch to Photo / Video ASCII to record a 5s reel!");
+      showToast("Switch to Photo / Video ASCII to record a transition video!");
       return;
     }
     if (state.isRecording) return;
@@ -916,10 +979,23 @@
       return;
     }
 
-    const mime =
-      ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((m) =>
-        MediaRecorder.isTypeSupported?.(m)
-      ) || "";
+    // Prefer native MP4 (WhatsApp/Instagram ready!) when supported, else crisp WebM
+    const preferred = [
+      { mime: "video/mp4;codecs=avc1.42E01E", ext: "mp4" },
+      { mime: "video/mp4", ext: "mp4" },
+      { mime: "video/webm;codecs=vp9", ext: "webm" },
+      { mime: "video/webm;codecs=vp8", ext: "webm" },
+      { mime: "video/webm", ext: "webm" },
+    ];
+    const picked = preferred.find((p) => {
+      try {
+        return MediaRecorder.isTypeSupported?.(p.mime);
+      } catch (_e) {
+        return false;
+      }
+    }) || { mime: "", ext: "webm" };
+
+    const sec = Math.max(4, Math.min(12, Number(selVideoDuration?.value) || (state.settings.reveal === "cycle" ? 10 : 6)));
 
     let stream;
     try {
@@ -929,46 +1005,66 @@
       return;
     }
 
-    const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    const opts = picked.mime ? { mimeType: picked.mime, videoBitsPerSecond: 3800000 } : { videoBitsPerSecond: 3800000 };
+    let recorder;
+    try {
+      recorder = new MediaRecorder(stream, opts);
+    } catch (_e) {
+      recorder = new MediaRecorder(stream);
+    }
+
     const chunks = [];
     recorder.ondataavailable = (e) => {
       if (e.data && e.data.size > 0) chunks.push(e.data);
     };
     recorder.onstop = () => {
       state.isRecording = false;
-      btnDownloadVideo?.classList.remove("is-recording");
-      if (btnVideoExportLabel) btnVideoExportLabel.textContent = "Record 6s Video Reel (.webm)";
-      const blob = new Blob(chunks, { type: mime || "video/webm" });
+      setRecordingUi(false);
+
+      const blob = new Blob(chunks, { type: picked.mime || chunks[0]?.type || "video/webm" });
+      if (state.recordedUrl) URL.revokeObjectURL(state.recordedUrl);
       const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.download = `ascii-reel-${Date.now()}.webm`;
-      a.href = url;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      const modeName = state.settings.reveal || "ascii";
+      state.recordedBlob = blob;
+      state.recordedUrl = url;
+      state.recordedFilename = `ascii-${modeName}-${Date.now()}.${picked.ext}`;
+
+      const kb = (blob.size / 1024).toFixed(0);
+      if (videoModalMeta) {
+        videoModalMeta.textContent = `${sec}s ${picked.ext.toUpperCase()} · ${kb} KB · Ready to download or share directly!`;
+      }
+      if (recordedVideoPreview) {
+        recordedVideoPreview.src = url;
+        recordedVideoPreview.play?.().catch(() => {});
+      }
+      if (btnShareRecordedVideo) {
+        const probe = new File([blob], state.recordedFilename, { type: blob.type });
+        btnShareRecordedVideo.hidden = !navigator.canShare?.({ files: [probe] });
+      }
+      if (videoModal) {
+        videoModal.hidden = false;
+        FX?.sweepBorderGlow(videoModal.querySelector(".modal"));
+      }
       Sounds?.play("confetti");
-      showToast("6s Video Reel saved (.webm)!", "success");
+      showToast(`${sec}s ${picked.ext.toUpperCase()} transition video ready!`, "success");
     };
 
     state.isRecording = true;
-    btnDownloadVideo?.classList.add("is-recording");
-    if (btnVideoExportLabel) btnVideoExportLabel.textContent = "Recording… 6s";
+    setRecordingUi(true, `Rec ${sec}s…`);
     Sounds?.play("clasp");
     if (state.currentFrame) playReveal(state.currentFrame);
 
-    recorder.start();
-    let remain = 6;
+    recorder.start(120);
+    let remain = sec;
     const countTimer = setInterval(() => {
       remain--;
-      if (remain > 0 && btnVideoExportLabel) {
-        btnVideoExportLabel.textContent = `Recording… ${remain}s`;
-      } else {
-        clearInterval(countTimer);
-      }
+      if (remain > 0) setRecordingUi(true, `Rec ${remain}s…`);
+      else clearInterval(countTimer);
     }, 1000);
     setTimeout(() => {
       clearInterval(countTimer);
       if (recorder.state === "recording") recorder.stop();
-    }, 6200);
+    }, sec * 1000 + 180);
   }
 
   function setBgStatus(text, kind = "") {
@@ -1820,6 +1916,18 @@
     });
     $("btnDemoPortrait")?.addEventListener("click", loadDemoPortrait);
     btnDownloadVideo?.addEventListener("click", recordAsciiVideo);
+    btnRecordDock?.addEventListener("click", recordAsciiVideo);
+    btnViewerVideo?.addEventListener("click", recordAsciiVideo);
+    btnCloseVideoModal?.addEventListener("click", closeVideoModal);
+    videoModal?.addEventListener("click", (e) => {
+      if (e.target === videoModal) closeVideoModal();
+    });
+    btnSaveRecordedVideo?.addEventListener("click", downloadRecordedVideo);
+    btnShareRecordedVideo?.addEventListener("click", shareRecordedVideo);
+    btnOpenShareFromVideo?.addEventListener("click", () => {
+      closeVideoModal();
+      openShareModal();
+    });
     rngCols.addEventListener("input", () => {
       state.settings.cols = Number(rngCols.value);
       valCols.textContent = rngCols.value;
@@ -1967,7 +2075,8 @@
     $("btnCreateOwn").addEventListener("click", exitViewerMode);
 
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !shareModal.hidden) closeShareModal();
+      if (e.key === "Escape" && videoModal && !videoModal.hidden) closeVideoModal();
+      else if (e.key === "Escape" && !shareModal.hidden) closeShareModal();
       else if (
         (e.key === "l" || e.key === "L") &&
         state.activeApp === "ascii" &&
@@ -2019,10 +2128,11 @@
           enterTemplateViewer(cfg);
           return;
         }
+        throw new Error("Empty template payload");
       } catch (err) {
         console.warn("Failed to decode template link:", err);
         document.documentElement.classList.remove("is-viewer-boot");
-        showToast("This template link appears incomplete.", "error");
+        showToast("This template link appears incomplete — please re-share it.", "error");
       }
     }
     if (hash.startsWith("#s=")) {
@@ -2033,10 +2143,11 @@
           enterAsciiViewer(decoded);
           return;
         }
+        throw new Error("Empty share payload");
       } catch (err) {
         console.warn("Failed to decode share link:", err);
         document.documentElement.classList.remove("is-viewer-boot");
-        showToast("This share link appears incomplete.", "error");
+        showToast("This share link appears incomplete — please re-share it.", "error");
       }
     }
 
