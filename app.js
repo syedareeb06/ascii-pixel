@@ -58,6 +58,7 @@
   const btnPastePhoto = $("btnPastePhoto");
   const bgModeRow = $("bgModeRow");
   const bgStatusPill = $("bgStatusPill");
+  const transitionBar = $("transitionBar");
   const rngCols = $("rngCols");
   const rngBrightness = $("rngBrightness");
   const rngContrast = $("rngContrast");
@@ -114,7 +115,11 @@
   const chime = new WT.AmbientChime();
   const reelAnim = window.AsciiReelAnimator ? new window.AsciiReelAnimator(canvas) : null;
 
-  const REEL_MODES = new Set(["numbers-reel", "eye-reel", "glitch-decode"]);
+  const REEL_MODES = new Set([
+    "vortex", "rain", "split", "numbers", "eye",
+    "assemble", "wave", "glitch", "halftone", "type", "cycle",
+    "numbers-reel", "eye-reel", "glitch-decode",
+  ]);
 
   const DEFAULT_TUNE = {
     cols: 120,
@@ -146,7 +151,7 @@
     rawSourceW: 0,
     rawSourceH: 0,
     lastFaceBox: null,
-    bgMode: "auto", // "auto" | "remove" | "keep"
+    bgMode: "keep", // "keep" (default) | "auto" | "remove"
     bgJobId: 0,
     currentFrame: null,
     latestShareUrl: "",
@@ -154,7 +159,7 @@
       charset: "digits",
       customText: "LOVE ",
       colorMode: "cyan",
-      cols: 116,
+      cols: 112,
       brightness: 0,
       contrast: 1.38,
       gamma: 1.06,
@@ -162,7 +167,7 @@
       glow: true,
       shimmer: true,
       scanlines: true,
-      reveal: "numbers-reel",
+      reveal: "vortex",
       note: "",
       from: "",
     },
@@ -521,6 +526,11 @@
       reelAnim.start(frame, mode, opts, palette, {
         faceBox: state.lastFaceBox,
         onFrameHook,
+        onTransitionChange: (activeName) => {
+          transitionBar?.querySelectorAll(".fx-pill").forEach((p) => {
+            p.classList.toggle("is-cycling", p.dataset.fx === activeName && mode === "cycle");
+          });
+        },
         restart: true,
       });
       return;
@@ -748,7 +758,7 @@
       state.settings.glow = true;
       state.settings.shimmer = true;
       state.settings.scanlines = true;
-      state.settings.reveal = "eye-reel";
+      state.settings.reveal = "eye";
       syncAsciiControls();
       FX?.setTheme("mono");
       if (state.rawSourceEl) computeAndRender(true);
@@ -756,7 +766,7 @@
     } else if (preset === "numbers") {
       state.settings.charset = "digits";
       state.settings.colorMode = "cyan";
-      state.settings.cols = 116;
+      state.settings.cols = 112;
       state.settings.contrast = 1.48;
       state.settings.brightness = -2;
       state.settings.gamma = 1.08;
@@ -764,7 +774,7 @@
       state.settings.glow = true;
       state.settings.shimmer = true;
       state.settings.scanlines = true;
-      state.settings.reveal = "numbers-reel";
+      state.settings.reveal = "numbers";
       syncAsciiControls();
       FX?.setTheme("cyan");
       if (state.rawSourceEl) computeAndRender(true);
@@ -773,7 +783,7 @@
     } else if (preset === "rgb-glow") {
       state.settings.charset = "detailed";
       state.settings.colorMode = "rgb";
-      state.settings.cols = 116;
+      state.settings.cols = 110;
       state.settings.contrast = 1.28;
       state.settings.brightness = 6;
       state.settings.gamma = 1.1;
@@ -781,7 +791,7 @@
       state.settings.glow = true;
       state.settings.shimmer = true;
       state.settings.scanlines = true;
-      state.settings.reveal = "eye-reel";
+      state.settings.reveal = "vortex";
       syncAsciiControls();
       FX?.setTheme("rgb");
       computeAndRender(true);
@@ -797,7 +807,7 @@
       state.settings.glow = true;
       state.settings.shimmer = true;
       state.settings.scanlines = true;
-      state.settings.reveal = "glitch-decode";
+      state.settings.reveal = "rain";
       syncAsciiControls();
       FX?.setTheme("rose");
       computeAndRender(true);
@@ -1375,6 +1385,10 @@
     colorModeRow.querySelectorAll(".swatch").forEach((b) => {
       b.classList.toggle("active", b.dataset.color === state.settings.colorMode);
     });
+    transitionBar?.querySelectorAll(".fx-pill").forEach((b) => {
+      b.classList.toggle("active", b.dataset.fx === state.settings.reveal);
+      b.classList.remove("is-cycling");
+    });
     FX?.syncRanges();
   }
 
@@ -1586,6 +1600,24 @@
     });
     selReveal.addEventListener("change", () => {
       state.settings.reveal = selReveal.value;
+      transitionBar?.querySelectorAll(".fx-pill").forEach((b) => {
+        b.classList.toggle("active", b.dataset.fx === state.settings.reveal);
+        b.classList.remove("is-cycling");
+      });
+      Sounds?.play("data");
+      if (state.currentFrame) playReveal(state.currentFrame);
+    });
+    transitionBar?.addEventListener("click", (e) => {
+      const btn = e.target.closest(".fx-pill");
+      if (!btn) return;
+      const fx = btn.dataset.fx;
+      state.settings.reveal = fx;
+      selReveal.value = fx;
+      transitionBar.querySelectorAll(".fx-pill").forEach((b) => {
+        b.classList.toggle("active", b === btn);
+        b.classList.remove("is-cycling");
+      });
+      Sounds?.play(fx === "eye" ? "crystal" : "data");
       if (state.currentFrame) playReveal(state.currentFrame);
     });
     inputNote.addEventListener("input", () => (state.settings.note = inputNote.value));
@@ -1606,7 +1638,7 @@
         if (isEmbeddedTemplate(state.tpl.id)) syncKnightStage(true);
         else tplPlayer.replay();
       } else if (state.currentFrame) {
-        Sounds?.play(state.settings.reveal === "numbers-reel" || state.settings.reveal === "glitch-decode" ? "data" : "crystal");
+        Sounds?.play(state.settings.reveal === "eye" ? "crystal" : "data");
         playReveal(state.currentFrame);
       }
     });

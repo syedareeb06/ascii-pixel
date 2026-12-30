@@ -72,6 +72,21 @@
           </div>
         </div>
 
+        <!-- 1-Click Viral Transition Bar (ASCII Mode) -->
+        <div class="fx-bar" id="transitionBar" role="group" aria-label="Photo transition effects">
+          <button type="button" class="fx-pill active" data-fx="vortex">Vortex</button>
+          <button type="button" class="fx-pill" data-fx="rain">Rain</button>
+          <button type="button" class="fx-pill" data-fx="split">Split</button>
+          <button type="button" class="fx-pill" data-fx="numbers">Numbers</button>
+          <button type="button" class="fx-pill" data-fx="eye">Eye</button>
+          <button type="button" class="fx-pill" data-fx="assemble">Assemble</button>
+          <button type="button" class="fx-pill" data-fx="wave">Wave</button>
+          <button type="button" class="fx-pill" data-fx="glitch">Glitch</button>
+          <button type="button" class="fx-pill" data-fx="halftone">Focus</button>
+          <button type="button" class="fx-pill" data-fx="type">Type</button>
+          <button type="button" class="fx-pill fx-pill-cycle" data-fx="cycle">Auto Cycle</button>
+        </div>
+
         <!-- Subtle Stage Toolbar (Floating) -->
         <div class="stage-dock" id="stageDock">
           <button type="button" class="dock-btn" id="btnReplayReveal" title="Replay reveal animation">
@@ -186,16 +201,16 @@
 
             <div class="field">
               <div class="slider-head">
-                <span class="field-label">Smart Background Removal</span>
-                <span class="bg-status-pill" id="bgStatusPill" hidden>Auto</span>
+                <span class="field-label">Background Removal (Optional)</span>
+                <span class="bg-status-pill" id="bgStatusPill" hidden>Full scene</span>
               </div>
               <div class="seg-row" id="bgModeRow" role="group" aria-label="Background removal mode">
-                <button type="button" class="seg-btn active" data-bgmode="auto" title="Remove BG if a face is found; keep full scene otherwise">Auto (Face)</button>
+                <button type="button" class="seg-btn active" data-bgmode="keep" title="Keep the entire photo &amp; background (default)">Full Scene</button>
+                <button type="button" class="seg-btn" data-bgmode="auto" title="Auto-remove BG only when a face is detected">Auto (Face)</button>
                 <button type="button" class="seg-btn" data-bgmode="remove" title="Always remove background">Remove BG</button>
-                <button type="button" class="seg-btn" data-bgmode="keep" title="Keep the entire photo &amp; background">Full Scene</button>
               </div>
             </div>
-            <p class="panel-hint">100% private on-device AI — if a face is detected, background is removed; otherwise everything is rendered.</p>
+            <p class="panel-hint">Full photo is kept by default — choose Auto (Face) or Remove BG anytime.</p>
           </div>
 
           <div class="panel">
@@ -310,15 +325,19 @@
             </div>
 
             <div class="field">
-              <label class="field-label" for="selReveal">Animation on Open / Replay</label>
+              <label class="field-label" for="selReveal">Transition / Animation</label>
               <select id="selReveal" class="select-input">
-                <option value="numbers-reel" selected>Numbers Pull-Back (written.ascii)</option>
-                <option value="eye-reel">Eye Reel Ignition (tech_avishek_)</option>
-                <option value="glitch-decode">Glitch Decode (Matrix Tear)</option>
-                <option value="matrix">Decode Sweep</option>
-                <option value="scan">Scanline Reveal</option>
-                <option value="zoom">Cinematic Zoom-In</option>
-                <option value="type">Typewriter Glow</option>
+                <option value="vortex" selected>Spiral Vortex Pull-In</option>
+                <option value="rain">Falling Code Rain (Matrix)</option>
+                <option value="split">Split Shutter Slide</option>
+                <option value="numbers">Numbers Pull-Back (written.ascii)</option>
+                <option value="eye">Eye Reel Ignition (tech_avishek_)</option>
+                <option value="assemble">Scatter → Assemble</option>
+                <option value="wave">Diagonal Wave Wipe</option>
+                <option value="glitch">RGB Glitch Slice</option>
+                <option value="halftone">Pixelate → Crisp Focus</option>
+                <option value="type">Code Terminal Type-On</option>
+                <option value="cycle">Auto Cycle (All Transitions)</option>
                 <option value="none">Instant (No Animation)</option>
               </select>
             </div>

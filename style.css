@@ -498,7 +498,7 @@ body.mode-viewer .workspace {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 22px 22px 76px;
+  padding: 22px 22px 112px;
   background:
     radial-gradient(ellipse 65% 55% at 50% 45%, rgba(255, 255, 255, 0.03), transparent 70%),
     var(--bg);
@@ -524,7 +524,7 @@ body.mode-viewer .stage-wrap {
 .canvas-frame {
   position: relative;
   max-width: 100%;
-  max-height: calc(100vh - 156px);
+  max-height: calc(100vh - 188px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -605,6 +605,73 @@ body.mode-viewer #asciiCanvas {
   font-family: var(--mono);
   font-size: 11.5px;
   color: var(--text-muted);
+}
+
+/* ---------- 1-Click Viral Transition Bar ---------- */
+
+.fx-bar {
+  position: absolute;
+  bottom: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px;
+  border-radius: 999px;
+  background: rgba(12, 12, 18, 0.84);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
+  max-width: calc(100% - 28px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  z-index: 6;
+}
+
+.fx-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.fx-pill {
+  height: 25px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.16s ease;
+}
+
+.fx-pill:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.fx-pill.active {
+  color: #070709;
+  background: #f4f4f6;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--rb-accent, #7dd3fc) 45%, transparent);
+}
+
+.fx-pill.fx-pill-cycle.active {
+  background: linear-gradient(120deg, #7dd3fc, #c084fc, #ff8fa3);
+  color: #070709;
+}
+
+.fx-pill.is-cycling {
+  border-color: color-mix(in srgb, var(--rb-accent, #7dd3fc) 75%, transparent);
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+body.mode-viewer .fx-bar,
+body.app-templates .fx-bar {
+  display: none !important;
 }
 
 /* ---------- Floating Stage Dock ---------- */
