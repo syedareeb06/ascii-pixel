@@ -1,0 +1,705 @@
+/* ==========================================================================
+   studio-fx.css — React Bits Visual Polish Layer (Zero-Build Vanilla Edition)
+   Adapted directly from the local React Bits archive:
+     - SpotlightCard  (interior radial light + masked luminous rim)
+     - BorderGlow     (cursor-angle conic mesh border + outer edge glow)
+     - GlareHover     (diagonal specular light streak on hover)
+     - ShinyText      (smooth sweeping metallic light sheen)
+     - StarBorder     (rotating starlight outline on focal CTAs)
+     - Particles      (ambient floating stardust backdrop canvas)
+     - ClickSpark     (click spark burst overlay canvas)
+   ========================================================================== */
+
+@property --rb-star-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+:root {
+  --rb-accent: #ff7ab8;
+  --rb-glow-hsl: 332deg 100% 74%;
+  --rb-g1: #f472b6;
+  --rb-g2: #c084fc;
+  --rb-g3: #38bdf8;
+  --rb-spot-color: rgba(255, 255, 255, 0.9);
+  --rb-particle-rgb: 255, 224, 240;
+}
+
+/* ---------- Ambient Particles & ClickSpark Overlays ---------- */
+
+.fx-particles-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.72;
+  transition: opacity 0.6s ease;
+}
+
+body.is-intro .fx-particles-canvas {
+  z-index: 101;
+  opacity: 0.62;
+}
+
+.fx-spark-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 160;
+}
+
+/* Keep core chrome layered neatly above ambient particles */
+.topbar,
+.workspace,
+.stage-wrap,
+.sidebar,
+.modal-backdrop,
+.toast-region {
+  position: relative;
+  z-index: 1;
+}
+
+.topbar {
+  position: sticky;
+  z-index: 20;
+}
+
+.sidebar {
+  position: sticky;
+  z-index: 10;
+}
+
+.modal-backdrop {
+  position: fixed;
+  z-index: 40;
+}
+
+.splash-overlay {
+  z-index: 50;
+}
+
+.toast-region {
+  position: fixed;
+  z-index: 60;
+}
+
+.intro-screen {
+  z-index: 100;
+}
+
+/* Ambient aurora wash behind the intro & stage (CSS only, zero WebGL overhead) */
+.intro-screen::before {
+  content: "";
+  position: absolute;
+  inset: -15%;
+  background:
+    radial-gradient(ellipse 46% 36% at 50% 48%, rgba(255, 76, 146, 0.14), transparent 70%),
+    radial-gradient(ellipse 40% 28% at 32% 62%, rgba(192, 132, 252, 0.08), transparent 72%),
+    radial-gradient(ellipse 38% 30% at 68% 36%, rgba(56, 189, 248, 0.06), transparent 72%);
+  filter: blur(18px);
+  animation: fxAuroraDrift 14s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+@keyframes fxAuroraDrift {
+  0% { transform: translate3d(-2%, 1%, 0) scale(1); }
+  50% { transform: translate3d(2%, -2%, 0) scale(1.06); }
+  100% { transform: translate3d(-1%, -1%, 0) scale(1.02); }
+}
+
+.stage-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 44% at 50% 46%, color-mix(in srgb, var(--rb-g1) 8%, transparent), transparent 72%),
+    radial-gradient(ellipse 42% 36% at 72% 28%, color-mix(in srgb, var(--rb-g2) 6%, transparent), transparent 75%),
+    radial-gradient(ellipse 36% 34% at 28% 72%, color-mix(in srgb, var(--rb-g3) 5%, transparent), transparent 75%);
+  pointer-events: none;
+  z-index: 0;
+  transition: background 0.6s ease;
+}
+
+.stage-inner {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- ShinyText (Sweeping Light Sheen) ---------- */
+
+.rb-shiny {
+  position: relative;
+  background-image: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.72) 38%,
+    #ffffff 48%,
+    color-mix(in srgb, var(--rb-accent) 65%, #ffffff) 52%,
+    rgba(255, 255, 255, 0.72) 62%,
+    rgba(255, 255, 255, 0.72) 100%
+  );
+  background-size: 260% 100%;
+  background-position: 130% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: rbShinySweep 5.8s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.intro-title.rb-shiny {
+  background-image: linear-gradient(
+    118deg,
+    #ffeef6 0%,
+    #ffeef6 36%,
+    #ffffff 47%,
+    #ffb3d9 52%,
+    #ffeef6 64%,
+    #ffeef6 100%
+  );
+  animation-duration: 6.2s;
+}
+
+.brand-name.rb-shiny {
+  background-image: linear-gradient(
+    115deg,
+    rgba(244, 244, 246, 0.88) 0%,
+    rgba(244, 244, 246, 0.88) 40%,
+    #ffffff 50%,
+    rgba(244, 244, 246, 0.88) 60%,
+    rgba(244, 244, 246, 0.88) 100%
+  );
+  animation-duration: 8.5s;
+}
+
+.splash-name.rb-shiny {
+  background-image: linear-gradient(
+    118deg,
+    #fff4f9 0%,
+    #fff4f9 36%,
+    #ffffff 48%,
+    #ff99ca 53%,
+    #fff4f9 64%,
+    #fff4f9 100%
+  );
+  animation-duration: 5.2s;
+}
+
+.splash-kicker.rb-shiny {
+  background-image: linear-gradient(
+    115deg,
+    rgba(255, 214, 232, 0.56) 0%,
+    rgba(255, 214, 232, 0.56) 40%,
+    #fff4fa 50%,
+    rgba(255, 214, 232, 0.56) 60%,
+    rgba(255, 214, 232, 0.56) 100%
+  );
+  animation-duration: 4.8s;
+}
+
+@keyframes rbShinySweep {
+  0% { background-position: 140% 0; }
+  62% { background-position: -140% 0; }
+  100% { background-position: -140% 0; }
+}
+
+/* ---------- SpotlightCard (Sidebar Panels, Template Cards & Upload Box) ---------- */
+
+.rb-spotlight {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  --spot-x: 50%;
+  --spot-y: 50%;
+  --spot-presence: 0;
+  --spot-flare: 0;
+}
+
+.rb-spotlight::before,
+.rb-spotlight::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+
+/* Soft interior radial light */
+.rb-spotlight::before {
+  z-index: 0;
+  background: radial-gradient(
+    circle 210px at var(--spot-x) var(--spot-y),
+    color-mix(in srgb, var(--rb-spot-color) calc((9 + var(--spot-flare) * 7) * 1%), transparent),
+    transparent 70%
+  );
+  opacity: var(--spot-presence);
+}
+
+/* Masked luminous border edge (exact SpotlightCard XOR mask technique) */
+.rb-spotlight::after {
+  z-index: 2;
+  padding: 1px;
+  background: radial-gradient(
+    circle 150px at var(--spot-x) var(--spot-y),
+    color-mix(in srgb, var(--tpl-accent, var(--rb-accent)) 68%, #ffffff 32%),
+    transparent 68%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  opacity: calc(var(--spot-presence) * 0.72);
+}
+
+.rb-spotlight > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Tighter radius & glow on compact cards */
+.tpl-card.rb-spotlight::before {
+  background: radial-gradient(
+    circle 120px at var(--spot-x) var(--spot-y),
+    color-mix(in srgb, var(--tpl-accent, var(--rb-accent)) 22%, transparent),
+    transparent 72%
+  );
+}
+
+.tpl-card.rb-spotlight::after {
+  background: radial-gradient(
+    circle 96px at var(--spot-x) var(--spot-y),
+    var(--tpl-accent, var(--rb-accent)),
+    transparent 70%
+  );
+  opacity: calc(var(--spot-presence) * 0.9);
+}
+
+.tpl-card.active .tpl-dot {
+  animation: rbDotPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes rbDotPulse {
+  0%, 100% { box-shadow: 0 0 8px var(--tpl-accent, #ff7ab8); transform: scale(1); }
+  50% { box-shadow: 0 0 14px var(--tpl-accent, #ff7ab8), 0 0 22px color-mix(in srgb, var(--tpl-accent, #ff7ab8) 55%, transparent); transform: scale(1.18); }
+}
+
+/* ---------- BorderGlow (Centerpiece Canvas Frame & Modal) ---------- */
+
+.rb-border-glow {
+  --edge-proximity: 0;
+  --cursor-angle: 45deg;
+  --edge-sensitivity: 28;
+  --color-sensitivity: 46;
+  --cone-spread: 24;
+  --glow-padding: 36px;
+
+  position: relative;
+  isolation: isolate;
+  overflow: visible !important;
+}
+
+.rb-border-glow::before,
+.rb-border-glow::after,
+.rb-border-glow > .rb-edge-light {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  transition: opacity 0.3s ease-out;
+}
+
+.rb-border-glow:not(:hover):not(.rb-sweep-active)::before,
+.rb-border-glow:not(:hover):not(.rb-sweep-active)::after,
+.rb-border-glow:not(:hover):not(.rb-sweep-active) > .rb-edge-light {
+  opacity: 0;
+  transition: opacity 0.8s ease-in-out;
+}
+
+.rb-border-glow > *:not(.rb-edge-light) {
+  position: relative;
+  z-index: 1;
+}
+
+/* Colored mesh-gradient border ring masked to cursor angle (exact BorderGlow.css pattern) */
+.rb-border-glow::before {
+  z-index: 0;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(#020205, #020205) padding-box,
+    radial-gradient(at 80% 55%, var(--rb-g1) 0px, transparent 52%) border-box,
+    radial-gradient(at 69% 34%, var(--rb-g2) 0px, transparent 52%) border-box,
+    radial-gradient(at 14% 12%, var(--rb-g3) 0px, transparent 52%) border-box,
+    radial-gradient(at 41% 78%, var(--rb-g1) 0px, transparent 52%) border-box,
+    radial-gradient(at 86% 85%, var(--rb-g3) 0px, transparent 52%) border-box,
+    radial-gradient(at 18% 68%, var(--rb-g2) 0px, transparent 52%) border-box,
+    linear-gradient(var(--rb-g1), var(--rb-g2)) border-box;
+  -webkit-mask-image: conic-gradient(
+    from var(--cursor-angle) at center,
+    #000 calc(var(--cone-spread) * 1%),
+    transparent calc((var(--cone-spread) + 18) * 1%),
+    transparent calc((100 - var(--cone-spread) - 18) * 1%),
+    #000 calc((100 - var(--cone-spread)) * 1%)
+  );
+  mask-image: conic-gradient(
+    from var(--cursor-angle) at center,
+    #000 calc(var(--cone-spread) * 1%),
+    transparent calc((var(--cone-spread) + 18) * 1%),
+    transparent calc((100 - var(--cone-spread) - 18) * 1%),
+    #000 calc((100 - var(--cone-spread)) * 1%)
+  );
+  opacity: calc(clamp(0, (var(--edge-proximity) - var(--color-sensitivity)) / (100 - var(--color-sensitivity)), 1) * 0.96);
+}
+
+/* Soft outer bloom halo along hovered edge */
+.rb-border-glow > .rb-edge-light {
+  inset: calc(var(--glow-padding) * -1);
+  z-index: -1;
+  -webkit-mask-image: conic-gradient(
+    from var(--cursor-angle) at center,
+    #000 3%,
+    transparent 13%,
+    transparent 87%,
+    #000 97%
+  );
+  mask-image: conic-gradient(
+    from var(--cursor-angle) at center,
+    #000 3%,
+    transparent 13%,
+    transparent 87%,
+    #000 97%
+  );
+  opacity: calc(clamp(0, (var(--edge-proximity) - var(--edge-sensitivity)) / (100 - var(--edge-sensitivity)), 1) * 0.72);
+}
+
+.rb-border-glow > .rb-edge-light::before {
+  content: "";
+  position: absolute;
+  inset: var(--glow-padding);
+  border-radius: inherit;
+  box-shadow:
+    0 0 4px 0 hsl(var(--rb-glow-hsl) / 45%),
+    0 0 14px 1px hsl(var(--rb-glow-hsl) / 28%),
+    0 0 32px 2px hsl(var(--rb-glow-hsl) / 18%),
+    0 0 60px 2px hsl(var(--rb-glow-hsl) / 10%);
+}
+
+/* Subtle resting ambient frame aura when idle */
+.canvas-frame.rb-border-glow {
+  box-shadow:
+    0 32px 90px rgba(0, 0, 0, 0.9),
+    0 0 48px -18px hsl(var(--rb-glow-hsl) / 24%);
+  transition: box-shadow 0.55s ease, transform 0.25s ease;
+}
+
+.modal.rb-border-glow::before {
+  background:
+    linear-gradient(#101016, #101016) padding-box,
+    radial-gradient(at 80% 55%, var(--rb-g1) 0px, transparent 52%) border-box,
+    radial-gradient(at 20% 20%, var(--rb-g2) 0px, transparent 52%) border-box,
+    radial-gradient(at 50% 90%, var(--rb-g3) 0px, transparent 52%) border-box;
+}
+
+.modal.rb-border-glow {
+  animation: rbModalIn 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes rbModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.modal-backdrop {
+  animation: rbBackdropIn 0.24s ease both;
+}
+
+@keyframes rbBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ---------- GlareHover (Diagonal Specular Light Streak) ---------- */
+
+.rb-glare {
+  position: relative;
+  overflow: hidden;
+}
+
+.rb-glare .rb-glare-streak {
+  position: absolute;
+  inset: -40% -60%;
+  background: linear-gradient(
+    115deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.22) 49%,
+    rgba(255, 255, 255, 0.06) 54%,
+    transparent 64%
+  );
+  transform: translate3d(-115%, 0, 0);
+  pointer-events: none;
+  z-index: 3;
+  transition: none;
+}
+
+.rb-glare:hover .rb-glare-streak {
+  transform: translate3d(115%, 0, 0);
+  transition: transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-primary.rb-glare .rb-glare-streak {
+  background: linear-gradient(
+    115deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 62%
+  );
+}
+
+/* ---------- StarBorder (Pure CSS Rotating Starlight Rim) ---------- */
+
+.rb-star-border {
+  position: relative;
+  isolation: isolate;
+}
+
+.rb-star-border::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2px;
+  background: conic-gradient(
+    from var(--rb-star-angle),
+    transparent 0deg,
+    transparent 240deg,
+    color-mix(in srgb, var(--rb-g2) 85%, #ffffff) 295deg,
+    var(--rb-accent) 335deg,
+    transparent 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+  z-index: 3;
+  animation: rbStarOrbit 3.8s linear infinite;
+  opacity: 0.95;
+}
+
+@keyframes rbStarOrbit {
+  to { --rb-star-angle: 360deg; }
+}
+
+/* ---------- Gliding Mode Switcher Pill ---------- */
+
+.mode-switch {
+  position: relative;
+  isolation: isolate;
+}
+
+.mode-switch .rb-tab-pill {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  height: 30px;
+  border-radius: 999px;
+  background: #f4f4f6;
+  box-shadow: 0 2px 14px rgba(255, 255, 255, 0.16);
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), width 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.mode-switch.has-pill .mode-tab {
+  position: relative;
+  z-index: 1;
+}
+
+.mode-switch.has-pill .mode-tab.active {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* ---------- Enhanced Brand Mark, Buttons & Sliders ---------- */
+
+.brand-mark {
+  position: relative;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.brand:hover .brand-mark {
+  transform: scale(1.06) rotate(-3deg);
+  border-color: color-mix(in srgb, var(--rb-accent) 60%, rgba(255, 255, 255, 0.3));
+  box-shadow: 0 0 22px hsl(var(--rb-glow-hsl) / 35%);
+}
+
+.btn {
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.22s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-primary:hover {
+  box-shadow:
+    0 0 24px rgba(255, 255, 255, 0.2),
+    0 0 42px hsl(var(--rb-glow-hsl) / 22%);
+}
+
+.stage-dock {
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.stage-dock:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.72), 0 0 24px -8px hsl(var(--rb-glow-hsl) / 28%);
+}
+
+.dock-btn {
+  transition: background 0.16s ease, color 0.16s ease, transform 0.14s ease;
+}
+
+.dock-btn:active {
+  transform: scale(0.95);
+}
+
+/* Dynamic range slider progress fill */
+input[type="range"] {
+  --range-pct: 50%;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--rb-accent) 70%, #f4f4f6) 0%,
+    #f4f4f6 var(--range-pct),
+    rgba(255, 255, 255, 0.14) var(--range-pct),
+    rgba(255, 255, 255, 0.14) 100%
+  );
+  transition: filter 0.16s ease;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.25);
+}
+
+input[type="range"]:hover::-webkit-slider-thumb {
+  transform: scale(1.18);
+  box-shadow: 0 0 16px hsl(var(--rb-glow-hsl) / 55%);
+}
+
+/* Smooth panel & card entrance stagger when switching modes */
+.rb-stagger-in {
+  animation: rbPanelRise 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--rb-delay, 0ms);
+}
+
+@keyframes rbPanelRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Chip & Swatch micro press */
+.chip:active,
+.swatch:active,
+.tpl-card:active {
+  transform: scale(0.965);
+}
+
+/* Magnetic wrapper helper */
+.rb-magnet {
+  display: inline-flex;
+  will-change: transform;
+}
+
+.rb-magnet.rb-magnet-full {
+  display: flex;
+  width: 100%;
+}
+
+/* Recipient splash micro polish */
+.splash-overlay {
+  background:
+    radial-gradient(circle at 50% 45%, rgba(255, 84, 152, 0.18), rgba(14, 6, 20, 0.85) 56%, #020205 100%);
+  animation: rbBackdropIn 0.55s ease both;
+}
+
+.splash-inner {
+  animation: rbSplashRise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes rbSplashRise {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.96);
+    filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+/* Enhanced Toast spring entrance */
+.toast {
+  animation: rbToastIn 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+  backdrop-filter: blur(16px);
+}
+
+@keyframes rbToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.92);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+/* Reduced motion safety */
+@media (prefers-reduced-motion: reduce) {
+  .fx-particles-canvas,
+  .fx-spark-canvas {
+    display: none !important;
+  }
+
+  .rb-shiny,
+  .rb-star-border::after,
+  .intro-screen::before,
+  .tpl-card.active .tpl-dot {
+    animation: none !important;
+  }
+
+  .rb-shiny {
+    -webkit-text-fill-color: currentColor;
+    background: none;
+  }
+
+  .rb-glare .rb-glare-streak {
+    display: none;
+  }
+}

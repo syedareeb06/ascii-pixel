@@ -7,8 +7,11 @@
   "use strict";
 
   const Engine = window.AsciiEngine;
+  const BgProc = window.FaceBgProcessor;
   const Codec = window.AsciiCodec;
   const WT = window.WordTemplates;
+  const FX = window.StudioFX;
+  const Sounds = window.StudioSounds;
 
   const $ = (id) => document.getElementById(id);
 
@@ -46,6 +49,14 @@
   const colorModeRow = $("colorModeRow");
   const chkInvert = $("chkInvert");
   const chkGlow = $("chkGlow");
+  const chkShimmer = $("chkShimmer");
+  const chkScanlines = $("chkScanlines");
+  const reelPresetGrid = $("reelPresetGrid");
+  const btnDownloadVideo = $("btnDownloadVideo");
+  const btnVideoExportLabel = $("btnVideoExportLabel");
+  const btnPastePhoto = $("btnPastePhoto");
+  const bgModeRow = $("bgModeRow");
+  const bgStatusPill = $("bgStatusPill");
   const rngCols = $("rngCols");
   const rngBrightness = $("rngBrightness");
   const rngContrast = $("rngContrast");
@@ -120,6 +131,18 @@
     videoUrl: null,
     videoRaf: null,
     revealRaf: null,
+    liveEyeRaf: null,
+    liveEyeStart: 0,
+    liveEyePaused: false,
+    shimmerRaf: null,
+    timeTick: 0,
+    isRecording: false,
+    demoEyeCanvas: null,
+    rawSourceEl: null,
+    rawSourceW: 0,
+    rawSourceH: 0,
+    bgMode: "auto", // "auto" | "remove" | "keep"
+    bgJobId: 0,
     currentFrame: null,
     latestShareUrl: "",
     settings: {
@@ -132,7 +155,9 @@
       gamma: 1.0,
       invert: false,
       glow: true,
-      reveal: "scan",
+      shimmer: true,
+      scanlines: true,
+      reveal: "matrix",
       note: "",
       from: "",
     },
@@ -150,13 +175,14 @@
 
   // ---------- Intro Curtain & Exact Embedded Template Iframes ----------
 
-  // All 6 exact slovami.uz scenes live cleanly under ./tpl/<id>.html with attribution preserved.
+  // All 7 exact interactive scenes live cleanly under ./tpl/<id>.html with attribution preserved.
   const EMBEDDED_TEMPLATES = {
     words:   { file: "tpl/words.html",   ratio: "ratio-full", label: "Bouquet of Words · WebGL 3D (slovami.uz)" },
     heart:   { file: "tpl/heart.html",   ratio: "ratio-tall", label: "Heart to Rose · 90+ Languages (slovami.uz)" },
     lilies:  { file: "tpl/lilies.html",  ratio: "ratio-full", label: "Lily Bouquet · WebGL 3D (slovami.uz)" },
     letter:  { file: "tpl/letter.html",  ratio: "ratio-tall", label: "Love Letter → Rose (slovami.uz)" },
     bouquet: { file: "tpl/bouquet.html", ratio: "ratio-tall", label: "He Coded Her Flowers (slovami.uz)" },
+    morpho:  { file: "tpl/morpho.html",  ratio: "ratio-full", label: "Morpho Bouquet · Zoom Words (diamondart.dev)" },
     knight:  { file: "tpl/knight.html",  ratio: "ratio-wide", label: "Knight 2027 · HD (slovami.uz)" },
   };
 
@@ -167,8 +193,13 @@
     introScreen.classList.add("is-leaving");
     document.body.classList.remove("is-intro");
     document.body.classList.add("is-entered");
+    requestAnimationFrame(() => {
+      FX?.syncTabPill();
+      FX?.sweepBorderGlow(canvasFrame);
+    });
     setTimeout(() => {
       introScreen.hidden = true;
+      FX?.syncTabPill();
     }, 950);
   }
 
@@ -259,7 +290,10 @@
   }
 
   function handleSoundToggle() {
-    syncSoundUI(chime.toggle());
+    const on = chime.toggle();
+    Sounds?.setEnabled(on);
+    Sounds?.play(on ? "clasp" : "unclasp", true);
+    syncSoundUI(on);
   }
 
   // ---------- App Mode Switcher ----------
@@ -285,10 +319,13 @@
     if (isTpl) {
       stopReveal();
       stopVideoLoop();
+      stopLiveEyeLoop();
+      stopShimmerLoop();
       sourceVideo.pause();
       btnVideoToggle.hidden = true;
       canvasFrame.style.background = "#020205";
       const meta = getTemplateMeta(state.tpl.id);
+      FX?.setTheme(meta.id);
       if (isEmbeddedTemplate(meta.id)) {
         syncKnightStage(false);
       } else {
@@ -297,15 +334,23 @@
         tplPlayer.start();
         gridStats.textContent = `${meta.shortTitle} · Drag 3D`;
       }
+      FX?.staggerPanels(templateControls);
     } else {
       tplPlayer.stop();
       syncKnightStage(false);
+      FX?.setTheme(state.settings.colorMode);
       if (!state.sourceEl) {
         loadDemoEye();
       } else {
         computeAndRender(true);
       }
+      FX?.staggerPanels(asciiControls);
     }
+    Sounds?.play("bead");
+    requestAnimationFrame(() => {
+      FX?.syncTabPill();
+      FX?.sweepBorderGlow(canvasFrame);
+    });
   }
 
   // ---------- Template Picker & Controls ----------
@@ -331,6 +376,7 @@
       `;
       tplGrid.appendChild(btn);
     });
+    FX?.decorateCards();
   }
 
   function syncTemplateFields() {
@@ -371,6 +417,8 @@
     }
     syncTemplateFields();
     if (state.activeApp === "templates") {
+      FX?.setTheme(meta.id);
+      Sounds?.play("bead");
       if (isEmbeddedTemplate(meta.id)) {
         syncKnightStage(true);
       } else {
@@ -389,7 +437,7 @@
       cancelAnimationFrame(state.revealRaf);
       state.revealRaf = null;
     }
-    canvas.classList.remove("anim-zoom");
+    canvas.classList.remove("anim-zoom", "anim-reel");
   }
 
   function stopVideoLoop() {
@@ -399,10 +447,28 @@
     }
   }
 
+  function stopLiveEyeLoop() {
+    if (state.liveEyeRaf) {
+      cancelAnimationFrame(state.liveEyeRaf);
+      state.liveEyeRaf = null;
+    }
+  }
+
+  function stopShimmerLoop() {
+    if (state.shimmerRaf) {
+      cancelAnimationFrame(state.shimmerRaf);
+      state.shimmerRaf = null;
+    }
+  }
+
   function getRenderOptions(extra = {}) {
     return {
       colorMode: state.settings.colorMode,
+      charset: state.settings.charset,
       glow: state.settings.glow,
+      shimmer: state.settings.shimmer,
+      scanlines: state.settings.scanlines,
+      timeTick: state.timeTick,
       note: state.settings.note,
       from: state.settings.from,
       ...extra,
@@ -417,28 +483,104 @@
 
     if (mode === "none" || state.sourceType === "video") {
       Engine.renderFrameToCanvas(canvas, frame, opts, 1, "none");
+      ensureAmbientLoop();
       return;
     }
-    if (mode === "zoom") {
+    if (mode === "zoom" || mode === "reel") {
       Engine.renderFrameToCanvas(canvas, frame, opts, 1, "none");
       void canvas.offsetWidth;
-      canvas.classList.add("anim-zoom");
+      canvas.classList.add(mode === "reel" ? "anim-reel" : "anim-zoom");
+      ensureAmbientLoop();
       return;
     }
 
-    const duration = mode === "type" ? 1900 : 1200;
+    const duration = mode === "type" ? 1900 : mode === "matrix" ? 2100 : 1200;
     const start = performance.now();
     const step = (now) => {
       const rawT = Math.min(1, (now - start) / duration);
-      const t = 1 - Math.pow(1 - rawT, 2.3);
-      Engine.renderFrameToCanvas(canvas, frame, opts, t, mode);
+      const t = 1 - Math.pow(1 - rawT, 2.15);
+      state.timeTick = Math.floor((now - start) / 65);
+      if (state.sourceType === "demo-eye" && !state.liveEyePaused && state.demoEyeCanvas) {
+        Engine.drawDemoEyeFrame(state.demoEyeCanvas, (now - state.liveEyeStart) * 0.001);
+        const live = Engine.convertSourceToAscii(state.demoEyeCanvas, state.sourceW, state.sourceH, state.settings);
+        if (live) {
+          state.currentFrame = live;
+          frame = live;
+        }
+      }
+      Engine.renderFrameToCanvas(canvas, frame, getRenderOptions({ includeCaption: false }), t, mode);
       if (rawT < 1) {
         state.revealRaf = requestAnimationFrame(step);
       } else {
         state.revealRaf = null;
+        ensureAmbientLoop();
       }
     };
     state.revealRaf = requestAnimationFrame(step);
+  }
+
+  let liveEyeLast = 0;
+  function startLiveEyeLoop() {
+    stopLiveEyeLoop();
+    const tick = (now) => {
+      if (state.sourceType !== "demo-eye" || state.activeApp !== "ascii") {
+        state.liveEyeRaf = null;
+        return;
+      }
+      if (!state.liveEyePaused && !state.revealRaf && state.demoEyeCanvas && now - liveEyeLast >= 50) {
+        liveEyeLast = now;
+        state.timeTick = Math.floor(now / 90);
+        Engine.drawDemoEyeFrame(state.demoEyeCanvas, (now - state.liveEyeStart) * 0.001);
+        const frame = Engine.convertSourceToAscii(
+          state.demoEyeCanvas,
+          state.sourceW,
+          state.sourceH,
+          state.settings
+        );
+        if (frame) {
+          state.currentFrame = frame;
+          Engine.renderFrameToCanvas(canvas, frame, getRenderOptions({ includeCaption: false }), 1, "none");
+        }
+      }
+      state.liveEyeRaf = requestAnimationFrame(tick);
+    };
+    state.liveEyeRaf = requestAnimationFrame(tick);
+  }
+
+  let shimmerLast = 0;
+  function startShimmerLoop() {
+    stopShimmerLoop();
+    const tick = (now) => {
+      if (
+        state.activeApp !== "ascii" ||
+        !state.settings.shimmer ||
+        state.sourceType === "demo-eye" ||
+        state.sourceType === "video"
+      ) {
+        state.shimmerRaf = null;
+        return;
+      }
+      if (!state.revealRaf && state.currentFrame && now - shimmerLast >= 110) {
+        shimmerLast = now;
+        state.timeTick = Math.floor(now / 110);
+        Engine.renderFrameToCanvas(canvas, state.currentFrame, getRenderOptions({ includeCaption: false }), 1, "none");
+      }
+      state.shimmerRaf = requestAnimationFrame(tick);
+    };
+    state.shimmerRaf = requestAnimationFrame(tick);
+  }
+
+  function ensureAmbientLoop() {
+    if (state.activeApp !== "ascii") return;
+    if (state.sourceType === "demo-eye") {
+      stopShimmerLoop();
+      startLiveEyeLoop();
+    } else if (state.sourceType !== "video" && state.settings.shimmer) {
+      stopLiveEyeLoop();
+      startShimmerLoop();
+    } else {
+      stopShimmerLoop();
+    }
   }
 
   function updateAsciiStats(frame) {
@@ -466,7 +608,8 @@
     if (withReveal) playReveal(frame);
     else {
       stopReveal();
-      Engine.renderFrameToCanvas(canvas, frame, getRenderOptions(), 1, "none");
+      Engine.renderFrameToCanvas(canvas, frame, getRenderOptions({ includeCaption: false }), 1, "none");
+      ensureAmbientLoop();
     }
   }
 
@@ -490,6 +633,34 @@
 
   function loadDemoEye() {
     stopVideoLoop();
+    stopShimmerLoop();
+    if (state.videoUrl) {
+      URL.revokeObjectURL(state.videoUrl);
+      state.videoUrl = null;
+    }
+    sourceVideo.pause();
+    sourceVideo.removeAttribute("src");
+    state.liveEyePaused = false;
+    state.liveEyeStart = performance.now();
+    state.rawSourceEl = null;
+    setBgStatus("", "");
+
+    const demoCanvas = Engine.createDemoEyeCanvas();
+    state.demoEyeCanvas = demoCanvas;
+    state.sourceType = "demo-eye";
+    state.sourceEl = demoCanvas;
+    state.sourceW = demoCanvas.width;
+    state.sourceH = demoCanvas.height;
+    sourceBadge.textContent = "Live Eye";
+    btnVideoToggle.hidden = false;
+    updateVideoToggleUI(true);
+    computeAndRender(true);
+    startLiveEyeLoop();
+  }
+
+  function loadDemoPortrait() {
+    stopVideoLoop();
+    stopLiveEyeLoop();
     if (state.videoUrl) {
       URL.revokeObjectURL(state.videoUrl);
       state.videoUrl = null;
@@ -498,32 +669,261 @@
     sourceVideo.removeAttribute("src");
     btnVideoToggle.hidden = true;
 
-    const demoCanvas = Engine.createDemoEyeCanvas();
-    state.sourceType = "demo";
-    state.sourceEl = demoCanvas;
-    state.sourceW = demoCanvas.width;
-    state.sourceH = demoCanvas.height;
-    sourceBadge.textContent = "Demo Eye";
+    const pCanvas = Engine.createDemoPortraitCanvas();
+    state.rawSourceEl = null;
+    setBgStatus("Face demo", "face");
+    state.sourceType = "demo-face";
+    state.sourceEl = pCanvas;
+    state.sourceW = pCanvas.width;
+    state.sourceH = pCanvas.height;
+    sourceBadge.textContent = "Numbers Face";
     computeAndRender(true);
   }
 
-  function handleFile(file) {
+  function applyReelPreset(preset) {
+    if (state.activeApp !== "ascii") switchApp("ascii");
+    reelPresetGrid?.querySelectorAll(".preset-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.preset === preset);
+    });
+    Sounds?.play("bead");
+
+    if (preset === "eye-reel") {
+      state.settings.charset = "classic";
+      state.settings.colorMode = "mono";
+      state.settings.cols = 124;
+      state.settings.contrast = 1.32;
+      state.settings.brightness = 2;
+      state.settings.gamma = 1.05;
+      state.settings.invert = false;
+      state.settings.glow = true;
+      state.settings.shimmer = true;
+      state.settings.scanlines = true;
+      state.settings.reveal = "reel";
+      syncAsciiControls();
+      FX?.setTheme("mono");
+      loadDemoEye();
+    } else if (preset === "numbers") {
+      state.settings.charset = "digits";
+      state.settings.colorMode = "cyan";
+      state.settings.cols = 112;
+      state.settings.contrast = 1.48;
+      state.settings.brightness = -4;
+      state.settings.gamma = 1.08;
+      state.settings.invert = false;
+      state.settings.glow = true;
+      state.settings.shimmer = true;
+      state.settings.scanlines = true;
+      state.settings.reveal = "matrix";
+      syncAsciiControls();
+      FX?.setTheme("cyan");
+      if (state.sourceType === "demo-eye") loadDemoPortrait();
+      else computeAndRender(true);
+    } else if (preset === "rgb-glow") {
+      state.settings.charset = "detailed";
+      state.settings.colorMode = "rgb";
+      state.settings.cols = 116;
+      state.settings.contrast = 1.28;
+      state.settings.brightness = 6;
+      state.settings.gamma = 1.1;
+      state.settings.invert = false;
+      state.settings.glow = true;
+      state.settings.shimmer = false;
+      state.settings.scanlines = true;
+      state.settings.reveal = "scan";
+      syncAsciiControls();
+      FX?.setTheme("rgb");
+      computeAndRender(true);
+    } else if (preset === "love-words") {
+      state.settings.charset = "custom";
+      if (!state.settings.customText.trim()) state.settings.customText = "I LOVE YOU ";
+      state.settings.colorMode = "rose";
+      state.settings.cols = 104;
+      state.settings.contrast = 1.38;
+      state.settings.brightness = 4;
+      state.settings.gamma = 1.05;
+      state.settings.invert = false;
+      state.settings.glow = true;
+      state.settings.shimmer = true;
+      state.settings.scanlines = true;
+      state.settings.reveal = "type";
+      syncAsciiControls();
+      FX?.setTheme("rose");
+      computeAndRender(true);
+    }
+    FX?.sweepBorderGlow(canvasFrame);
+  }
+
+  function recordAsciiVideo() {
+    if (state.activeApp === "templates") {
+      showToast("Switch to Photo / Video ASCII to record a 5s reel!");
+      return;
+    }
+    if (state.isRecording) return;
+    if (typeof MediaRecorder === "undefined" || !canvas.captureStream) {
+      showToast("Video recording is not supported in this browser.", "error");
+      return;
+    }
+
+    const mime =
+      ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((m) =>
+        MediaRecorder.isTypeSupported?.(m)
+      ) || "";
+
+    let stream;
+    try {
+      stream = canvas.captureStream(30);
+    } catch (_err) {
+      showToast("Could not capture canvas stream.", "error");
+      return;
+    }
+
+    const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    const chunks = [];
+    recorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) chunks.push(e.data);
+    };
+    recorder.onstop = () => {
+      state.isRecording = false;
+      btnDownloadVideo?.classList.remove("is-recording");
+      if (btnVideoExportLabel) btnVideoExportLabel.textContent = "Record 5s Video Reel (.webm)";
+      const blob = new Blob(chunks, { type: mime || "video/webm" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.download = `ascii-reel-${Date.now()}.webm`;
+      a.href = url;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      Sounds?.play("confetti");
+      showToast("5s Video Reel saved (.webm)!", "success");
+    };
+
+    state.isRecording = true;
+    btnDownloadVideo?.classList.add("is-recording");
+    if (btnVideoExportLabel) btnVideoExportLabel.textContent = "Recording… 5s";
+    Sounds?.play("clasp");
+    if (state.currentFrame) playReveal(state.currentFrame);
+
+    recorder.start();
+    let remain = 5;
+    const countTimer = setInterval(() => {
+      remain--;
+      if (remain > 0 && btnVideoExportLabel) {
+        btnVideoExportLabel.textContent = `Recording… ${remain}s`;
+      } else {
+        clearInterval(countTimer);
+      }
+    }, 1000);
+    setTimeout(() => {
+      clearInterval(countTimer);
+      if (recorder.state === "recording") recorder.stop();
+    }, 5100);
+  }
+
+  function setBgStatus(text, kind = "") {
+    if (!bgStatusPill) return;
+    if (!text) {
+      bgStatusPill.hidden = true;
+      return;
+    }
+    bgStatusPill.hidden = false;
+    bgStatusPill.textContent = text;
+    bgStatusPill.className = "bg-status-pill" + (kind ? ` is-${kind}` : "");
+  }
+
+  async function processAndApplyImage(rawEl, rawW, rawH, toastOnDone = true) {
+    state.rawSourceEl = rawEl;
+    state.rawSourceW = rawW;
+    state.rawSourceH = rawH;
+
+    if (!BgProc) {
+      state.sourceType = "image";
+      state.sourceEl = rawEl;
+      state.sourceW = rawW;
+      state.sourceH = rawH;
+      computeAndRender(true);
+      return;
+    }
+
+    const jobId = ++state.bgJobId;
+    if (state.bgMode === "keep") {
+      setBgStatus("Full scene", "");
+    } else {
+      setBgStatus("Scanning face…", "busy");
+    }
+
+    try {
+      const res = await BgProc.processImage(rawEl, rawW, rawH, {
+        mode: state.bgMode,
+        feather: 0.35,
+      });
+      if (jobId !== state.bgJobId) return; // superseded by newer paste/toggle
+      state.sourceType = "image";
+      state.sourceEl = res.canvas;
+      state.sourceW = res.canvas.width;
+      state.sourceH = res.canvas.height;
+      setBgStatus(res.label, res.modeUsed === "remove" ? "face" : "");
+      computeAndRender(true);
+      if (toastOnDone) {
+        Sounds?.play("uplink");
+        showToast(
+          res.modeUsed === "remove"
+            ? `${res.label} — ready!`
+            : "Full scene converted to ASCII!",
+          "success"
+        );
+      }
+    } catch (_err) {
+      if (jobId !== state.bgJobId) return;
+      state.sourceType = "image";
+      state.sourceEl = rawEl;
+      state.sourceW = rawW;
+      state.sourceH = rawH;
+      setBgStatus("Full scene", "");
+      computeAndRender(true);
+    }
+  }
+
+  async function handlePasteButton() {
+    if (!navigator.clipboard?.read) {
+      showToast("Press Ctrl+V (or Cmd+V) to paste any image!");
+      return;
+    }
+    try {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        const imgType = item.types.find((t) => t.startsWith("image/"));
+        if (imgType) {
+          const blob = await item.getType(imgType);
+          const file = new File([blob], "pasted-image.png", { type: imgType });
+          handleFile(file, "Pasted Image");
+          return;
+        }
+      }
+      showToast("No image found in clipboard — copy a photo first!");
+    } catch (_err) {
+      showToast("Press Ctrl+V (or Cmd+V) anywhere to paste a photo!");
+    }
+  }
+
+  function handleFile(file, customLabel = "") {
     if (!file) return;
     const isVideo = file.type.startsWith("video/");
     const isImage = file.type.startsWith("image/");
     if (!isVideo && !isImage) {
-      showToast("Please upload an image or video file.", "error");
+      showToast("Please upload or paste an image or video file.", "error");
       return;
     }
     if (state.activeApp !== "ascii") {
       switchApp("ascii");
     }
     stopVideoLoop();
+    stopLiveEyeLoop();
+    stopShimmerLoop();
     if (state.videoUrl) {
       URL.revokeObjectURL(state.videoUrl);
       state.videoUrl = null;
     }
-    const label = file.name.length > 20 ? file.name.slice(0, 17) + "…" : file.name;
+    const label = customLabel || (file.name && file.name.length > 20 ? file.name.slice(0, 17) + "…" : file.name || "Photo");
     sourceBadge.textContent = label;
 
     if (isImage) {
@@ -532,13 +932,13 @@
       const url = URL.createObjectURL(file);
       const img = new Image();
       img.onload = () => {
-        state.sourceType = "image";
-        state.sourceEl = img;
-        state.sourceW = img.naturalWidth || img.width;
-        state.sourceH = img.naturalHeight || img.height;
-        computeAndRender(true);
-        showToast("Image converted to ASCII art!", "success");
+        // Clone image into a stable canvas so blob URL can be revoked immediately
+        const raw = document.createElement("canvas");
+        raw.width = img.naturalWidth || img.width;
+        raw.height = img.naturalHeight || img.height;
+        raw.getContext("2d").drawImage(img, 0, 0);
         URL.revokeObjectURL(url);
+        processAndApplyImage(raw, raw.width, raw.height, true);
       };
       img.onerror = () => {
         URL.revokeObjectURL(url);
@@ -546,6 +946,8 @@
       };
       img.src = url;
     } else {
+      setBgStatus("", "");
+      state.rawSourceEl = null;
       const url = URL.createObjectURL(file);
       state.videoUrl = url;
       sourceVideo.src = url;
@@ -560,6 +962,7 @@
         updateVideoToggleUI(true);
         sourceVideo.play().catch(() => {});
         startVideoLoop();
+        Sounds?.play("uplink");
         showToast("Video playing in ASCII!", "success");
       };
     }
@@ -604,6 +1007,7 @@
       if (!blob) throw new Error("Blob failed");
       if (navigator.clipboard && window.ClipboardItem) {
         await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+        Sounds?.play("bloom");
         showToast("Image copied to clipboard!", "success");
       } else {
         throw new Error("Unavailable");
@@ -614,9 +1018,10 @@
     }
   }
 
-  async function copyPlainText(text, successMsg) {
+  async function copyPlainText(text, successMsg, isShare = false) {
     try {
       await navigator.clipboard.writeText(text);
+      Sounds?.play(isShare ? "confetti" : "bloom");
       showToast(successMsg, "success");
     } catch (_err) {
       const ta = document.createElement("textarea");
@@ -627,6 +1032,7 @@
       ta.select();
       document.execCommand("copy");
       ta.remove();
+      Sounds?.play(isShare ? "confetti" : "bloom");
       showToast(successMsg, "success");
     }
   }
@@ -650,7 +1056,10 @@
     link.download = `${state.activeApp === "templates" ? state.tpl.id : "ascii-art"}-${Date.now()}.png`;
     link.href = off.toDataURL("image/png");
     link.click();
-    if (!existing) showToast("PNG image saved!", "success");
+    if (!existing) {
+      Sounds?.play("bloom");
+      showToast("PNG image saved!", "success");
+    }
   }
 
   async function downloadHtmlCard() {
@@ -723,6 +1132,7 @@
     link.href = url;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    Sounds?.play("bloom");
     showToast("Standalone HTML card saved!", "success");
   }
 
@@ -791,11 +1201,14 @@
   async function openShareModal() {
     setModalTab("link");
     shareModal.hidden = false;
+    Sounds?.play("breeze");
+    FX?.sweepBorderGlow(shareModal.querySelector(".modal"));
     await generateShareLink();
   }
 
   function closeShareModal() {
     shareModal.hidden = true;
+    Sounds?.play("tink");
   }
 
   // ---------- Recipient Viewer Mode ----------
@@ -818,6 +1231,7 @@
     state.settings.from = decoded.options.from || "";
 
     applyPaletteFrameBg();
+    FX?.setTheme(state.settings.colorMode);
     const hasNote = Boolean(state.settings.note.trim() || state.settings.from.trim());
     viewerNoteText.textContent = state.settings.note.trim();
     viewerFromText.textContent = state.settings.from.trim() ? `— ${state.settings.from.trim()}` : "";
@@ -851,6 +1265,7 @@
     };
 
     canvasFrame.style.background = "#020205";
+    FX?.setTheme(meta.id);
     tplPlayer.setConfig(state.tpl, true);
 
     // Show romantic splash screen first (just like slovami.uz!)
@@ -861,6 +1276,7 @@
 
   function exitViewerMode() {
     chime.stop();
+    Sounds?.setEnabled(false);
     syncSoundUI(false);
     recipientSplash.hidden = true;
     state.viewMode = "studio";
@@ -893,10 +1309,19 @@
     valGamma.textContent = Number(state.settings.gamma).toFixed(2);
     chkInvert.checked = state.settings.invert;
     chkGlow.checked = state.settings.glow;
+    if (chkShimmer) chkShimmer.checked = state.settings.shimmer;
+    if (chkScanlines) chkScanlines.checked = state.settings.scanlines;
     selReveal.value = state.settings.reveal;
     inputNote.value = state.settings.note;
     inputFrom.value = state.settings.from;
     customTextWrap.hidden = state.settings.charset !== "custom";
+    charsetChips.querySelectorAll(".chip").forEach((b) => {
+      b.classList.toggle("active", b.dataset.charset === state.settings.charset);
+    });
+    colorModeRow.querySelectorAll(".swatch").forEach((b) => {
+      b.classList.toggle("active", b.dataset.color === state.settings.colorMode);
+    });
+    FX?.syncRanges();
   }
 
   // ---------- Bind Events ----------
@@ -920,6 +1345,19 @@
     btnViewerSound.addEventListener("click", handleSoundToggle);
 
     btnSplashOpen.addEventListener("click", () => {
+      const rect = btnSplashOpen.getBoundingClientRect();
+      FX?.sparkAt(rect.left + rect.width / 2, rect.top + rect.height / 2, {
+        count: 18,
+        radius: 96,
+        size: 16,
+        shape: "star",
+        ring: true,
+        glow: 0.95,
+        duration: 820,
+        colors: ["#ffffff", "#ff99ca", "#c084fc", "#fde68a"],
+      });
+      Sounds?.setEnabled(true);
+      Sounds?.play("wand", true);
       recipientSplash.hidden = true;
       if (isEmbeddedTemplate(state.tpl.id)) {
         syncKnightStage(true);
@@ -956,10 +1394,38 @@
       el.addEventListener("input", onTplInput)
     );
 
-    // File upload & drag/drop
+    // File upload, paste button & global Ctrl+V paste
     fileInput.addEventListener("change", (e) => {
       if (e.target.files?.[0]) handleFile(e.target.files[0]);
       fileInput.value = "";
+    });
+    btnPastePhoto?.addEventListener("click", handlePasteButton);
+    bgModeRow?.addEventListener("click", (e) => {
+      const btn = e.target.closest(".seg-btn");
+      if (!btn) return;
+      state.bgMode = btn.dataset.bgmode;
+      bgModeRow.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      Sounds?.play("tink");
+      if (state.rawSourceEl) {
+        processAndApplyImage(state.rawSourceEl, state.rawSourceW, state.rawSourceH, false);
+      }
+    });
+    window.addEventListener("paste", (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type.startsWith("image/")) {
+          e.preventDefault();
+          const file = items[i].getAsFile();
+          if (file) {
+            if (introScreen && !introScreen.hidden) dismissIntro();
+            handleFile(file, "Pasted Image");
+          }
+          return;
+        }
+      }
     });
 
     let dragCounter = 0;
@@ -994,6 +1460,7 @@
       state.settings.charset = btn.dataset.charset;
       charsetChips.querySelectorAll(".chip").forEach((b) => b.classList.toggle("active", b === btn));
       customTextWrap.hidden = state.settings.charset !== "custom";
+      Sounds?.play("tink");
       computeAndRender(false);
     });
     customTextInput.addEventListener("input", () => {
@@ -1005,16 +1472,40 @@
       if (!btn) return;
       state.settings.colorMode = btn.dataset.color;
       colorModeRow.querySelectorAll(".swatch").forEach((b) => b.classList.toggle("active", b === btn));
+      FX?.setTheme(state.settings.colorMode);
+      Sounds?.play("bead");
       computeAndRender(false);
     });
     chkInvert.addEventListener("change", () => {
       state.settings.invert = chkInvert.checked;
+      Sounds?.play("tink");
       computeAndRender(false);
     });
     chkGlow.addEventListener("change", () => {
       state.settings.glow = chkGlow.checked;
+      Sounds?.play("tink");
       computeAndRender(false);
     });
+    chkShimmer?.addEventListener("change", () => {
+      state.settings.shimmer = chkShimmer.checked;
+      Sounds?.play("tink");
+      ensureAmbientLoop();
+      if (!state.settings.shimmer && state.currentFrame) {
+        Engine.renderFrameToCanvas(canvas, state.currentFrame, getRenderOptions({ includeCaption: false }), 1, "none");
+      }
+    });
+    chkScanlines?.addEventListener("change", () => {
+      state.settings.scanlines = chkScanlines.checked;
+      Sounds?.play("tink");
+      computeAndRender(false);
+    });
+    reelPresetGrid?.addEventListener("click", (e) => {
+      const btn = e.target.closest(".preset-btn");
+      if (!btn) return;
+      applyReelPreset(btn.dataset.preset);
+    });
+    $("btnDemoPortrait")?.addEventListener("click", loadDemoPortrait);
+    btnDownloadVideo?.addEventListener("click", recordAsciiVideo);
     rngCols.addEventListener("input", () => {
       state.settings.cols = Number(rngCols.value);
       valCols.textContent = rngCols.value;
@@ -1059,6 +1550,12 @@
       } else if (state.currentFrame) playReveal(state.currentFrame);
     });
     btnVideoToggle.addEventListener("click", () => {
+      if (state.sourceType === "demo-eye") {
+        state.liveEyePaused = !state.liveEyePaused;
+        updateVideoToggleUI(!state.liveEyePaused);
+        Sounds?.play("tink");
+        return;
+      }
       if (sourceVideo.paused) {
         sourceVideo.play().catch(() => {});
         updateVideoToggleUI(true);
@@ -1087,7 +1584,7 @@
     mtabPrompt.addEventListener("click", () => setModalTab("prompt"));
     chkCompactShare.addEventListener("change", generateShareLink);
     $("btnCopyShareUrl").addEventListener("click", () => {
-      if (state.latestShareUrl) copyPlainText(state.latestShareUrl, "Shareable link copied!");
+      if (state.latestShareUrl) copyPlainText(state.latestShareUrl, "Shareable link copied!", true);
     });
     $("btnCopyPrompt").addEventListener("click", () => {
       copyPlainText(promptOutput.value, "Prompt copied!");
@@ -1182,6 +1679,7 @@
   }
 
   renderTemplateCards();
+  FX?.init();
   bindEvents();
   checkHashAndBoot();
 })();

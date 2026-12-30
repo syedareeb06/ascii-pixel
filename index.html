@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="studio-fx.css" />
 </head>
 <body class="mode-studio app-ascii is-intro">
   <!-- Plain Minimal Opening Page (Click anywhere to enter the full studio) -->
@@ -132,10 +133,36 @@
         <div id="asciiControls" class="controls-stack">
           <div class="panel">
             <div class="panel-header">
+              <span class="panel-title">Reel Presets</span>
+              <span class="source-badge">1-Click FX</span>
+            </div>
+            <div class="preset-grid" id="reelPresetGrid" role="group" aria-label="Viral reel presets">
+              <button type="button" class="preset-btn active" data-preset="eye-reel">
+                <span class="preset-dot" style="--p-color:#f4f4f6"></span>
+                <span class="preset-copy"><strong>Eye Reel</strong><small>Live blink &amp; glow</small></span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="numbers">
+                <span class="preset-dot" style="--p-color:#7dd3fc"></span>
+                <span class="preset-copy"><strong>Numbers 0–9</strong><small>written.ascii style</small></span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="rgb-glow">
+                <span class="preset-dot" style="--p-color:#ff7ab8"></span>
+                <span class="preset-copy"><strong>RGB Neon</strong><small>Color + scanlines</small></span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="love-words">
+                <span class="preset-dot" style="--p-color:#ff8fa3"></span>
+                <span class="preset-copy"><strong>Love Words</strong><small>Custom text art</small></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
               <span class="panel-title">Source Media</span>
               <div class="panel-header-actions">
-                <button type="button" class="link-btn" id="btnResetDemo">Demo Eye</button>
-                <span class="source-badge" id="sourceBadge">Demo Eye</span>
+                <button type="button" class="link-btn" id="btnResetDemo">Live Eye</button>
+                <button type="button" class="link-btn" id="btnDemoPortrait">Face</button>
+                <span class="source-badge" id="sourceBadge">Live Eye</span>
               </div>
             </div>
 
@@ -143,11 +170,28 @@
             <label for="fileInput" class="upload-box" id="uploadLabel">
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
               <div class="upload-box-text">
-                <strong>Upload Photo or Video</strong>
-                <span>Click to browse or drag &amp; drop</span>
+                <strong>Upload, Drop, or Paste Photo</strong>
+                <span>Click to browse, drag &amp; drop, or press Ctrl+V</span>
               </div>
             </label>
-            <p class="panel-hint">100% private — your photo never leaves your device.</p>
+
+            <button type="button" class="btn btn-secondary btn-full btn-sm" id="btnPastePhoto">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+              <span>Paste Image from Clipboard (Ctrl+V)</span>
+            </button>
+
+            <div class="field">
+              <div class="slider-head">
+                <span class="field-label">Smart Background Removal</span>
+                <span class="bg-status-pill" id="bgStatusPill" hidden>Auto</span>
+              </div>
+              <div class="seg-row" id="bgModeRow" role="group" aria-label="Background removal mode">
+                <button type="button" class="seg-btn active" data-bgmode="auto" title="Remove BG if a face is found; keep full scene otherwise">Auto (Face)</button>
+                <button type="button" class="seg-btn" data-bgmode="remove" title="Always remove background">Remove BG</button>
+                <button type="button" class="seg-btn" data-bgmode="keep" title="Keep the entire photo &amp; background">Full Scene</button>
+              </div>
+            </div>
+            <p class="panel-hint">100% private on-device AI — if a face is detected, background is removed; otherwise everything is rendered.</p>
           </div>
 
           <div class="panel">
@@ -210,6 +254,16 @@
                 <span class="toggle-ui"></span>
                 <span>Glow</span>
               </label>
+              <label class="toggle">
+                <input type="checkbox" id="chkShimmer" checked />
+                <span class="toggle-ui"></span>
+                <span>Live Shimmer</span>
+              </label>
+              <label class="toggle">
+                <input type="checkbox" id="chkScanlines" checked />
+                <span class="toggle-ui"></span>
+                <span>Scanlines</span>
+              </label>
             </div>
           </div>
 
@@ -254,7 +308,9 @@
             <div class="field">
               <label class="field-label" for="selReveal">Animation on Open / Replay</label>
               <select id="selReveal" class="select-input">
-                <option value="scan" selected>Scanline Reveal</option>
+                <option value="matrix" selected>Decode Numbers (Matrix)</option>
+                <option value="reel">Cinematic Eye Reel</option>
+                <option value="scan">Scanline Reveal</option>
                 <option value="zoom">Cinematic Zoom-In</option>
                 <option value="type">Typewriter Glow</option>
                 <option value="none">Instant (No Animation)</option>
@@ -329,7 +385,7 @@
             </div>
 
             <p class="panel-hint">
-              Exact 3D/WebGL scenes credited to <a href="https://slovami.uz/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline;">slovami.uz</a>. Morpho scene inspired by diamondart.dev.
+              Exact 3D/WebGL scenes credited to <a href="https://slovami.uz/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline;">slovami.uz</a>. Morpho Bouquet inspired by <a href="https://www.instagram.com/diamondart.dev/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline;">diamondart.dev</a>.
             </p>
           </div>
         </div>
@@ -358,6 +414,10 @@
               <span>Save Card</span>
             </button>
           </div>
+          <button type="button" class="btn btn-secondary btn-full" id="btnDownloadVideo">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>
+            <span id="btnVideoExportLabel">Record 5s Video Reel (.webm)</span>
+          </button>
           <button type="button" class="btn btn-primary btn-full" id="btnShareMain">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
             <span>Generate Shareable Link</span>
@@ -438,7 +498,10 @@
 
   <script src="codec.js"></script>
   <script src="ascii-engine.js"></script>
+  <script src="face-bg-processor.js"></script>
   <script src="word-templates.js"></script>
+  <script src="studio-sounds.js"></script>
+  <script src="studio-fx.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
