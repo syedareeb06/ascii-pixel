@@ -1368,8 +1368,14 @@
   // ---------- Share Modal ----------
 
   async function generateShareLink() {
-    const cleanDir = window.location.href.split("#")[0].replace(/index\.html$/i, "");
-    const giftBase = `${cleanDir.endsWith("/") ? cleanDir : cleanDir + "/"}gift.html`;
+    // Build a clean direct URL with ZERO redirect hop so mobile/in-app browsers never drop the #hash!
+    const loc = new URL(window.location.href);
+    loc.hash = "";
+    loc.search = "";
+    loc.pathname = loc.pathname.replace(/(?:index|gift)\.html$/i, "");
+    if (!loc.pathname.endsWith("/")) loc.pathname += "/";
+    const base = loc.toString();
+
     shareSizePill.textContent = "Generating…";
     shareSizePill.className = "pill";
     if (btnShortenUrl) {
@@ -1380,13 +1386,13 @@
     if (state.activeApp === "templates") {
       compactShareWrap.hidden = true;
       const token = await Codec.encodeTemplate(state.tpl);
-      const url = `${giftBase}#t=${token}`;
+      const url = `${base}#t=${token}`;
       state.latestShareUrl = url;
       shareUrlInput.value = url;
       promptOutput.value = WT.buildPromptText(state.tpl);
       shareSizePill.textContent = `Tiny Link · ${url.length} chars (Never expires)`;
       shareHint.textContent =
-        "Opens straight into a clean, zero-editor gift view with their name & Open button!";
+        "Opens straight into a plain, zero-editor gift view with their name & Open button!";
     } else {
       compactShareWrap.hidden = false;
       if (!state.currentFrame) return;
@@ -1407,7 +1413,7 @@
         ...state.settings,
         faceBox: state.lastFaceBox,
       });
-      const url = `${giftBase}#s=${token}`;
+      const url = `${base}#s=${token}`;
       state.latestShareUrl = url;
       shareUrlInput.value = url;
       promptOutput.value = [
@@ -1990,10 +1996,24 @@
   }
 
   async function checkHashAndBoot() {
-    const hash = window.location.hash || "";
+    let hash = window.location.hash || "";
+    if (!hash && window.location.search) {
+      const qs = new URLSearchParams(window.location.search);
+      if (qs.get("t")) hash = "#t=" + qs.get("t");
+      else if (qs.get("s")) hash = "#s=" + qs.get("s");
+    }
+
+    const extractToken = (raw) => {
+      try {
+        return decodeURIComponent(raw).replace(/\s+/g, "");
+      } catch (_e) {
+        return raw.replace(/\s+/g, "");
+      }
+    };
+
     if (hash.startsWith("#t=")) {
       try {
-        const cfg = await Codec.decodeTemplate(hash.slice(3));
+        const cfg = await Codec.decodeTemplate(extractToken(hash.slice(3)));
         if (cfg) {
           skipIntroImmediately();
           enterTemplateViewer(cfg);
@@ -2001,12 +2021,13 @@
         }
       } catch (err) {
         console.warn("Failed to decode template link:", err);
+        document.documentElement.classList.remove("is-viewer-boot");
         showToast("This template link appears incomplete.", "error");
       }
     }
     if (hash.startsWith("#s=")) {
       try {
-        const decoded = await Codec.decodePayload(hash.slice(3));
+        const decoded = await Codec.decodePayload(extractToken(hash.slice(3)));
         if (decoded) {
           skipIntroImmediately();
           enterAsciiViewer(decoded);
@@ -2014,10 +2035,12 @@
         }
       } catch (err) {
         console.warn("Failed to decode share link:", err);
+        document.documentElement.classList.remove("is-viewer-boot");
         showToast("This share link appears incomplete.", "error");
       }
     }
 
+    document.documentElement.classList.remove("is-viewer-boot");
     syncAsciiControls();
     syncTemplateFields();
     FX?.setTheme(state.settings.colorMode);

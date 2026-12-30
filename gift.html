@@ -19,9 +19,16 @@
     p { font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.6; }
   </style>
   <script>
-    // Clean, zero-editor gift redirect — forwards hash straight to plain viewer mode
-    const h = window.location.hash || "";
-    window.location.replace("./" + (h ? h : ""));
+    // Preserve hash (#s= / #t=) or query (?s= / ?t=) explicitly to index.html so no mobile browser drops it!
+    (function () {
+      var h = window.location.hash || "";
+      if (!h && window.location.search) {
+        var qs = new URLSearchParams(window.location.search);
+        if (qs.get("t")) h = "#t=" + qs.get("t");
+        else if (qs.get("s")) h = "#s=" + qs.get("s");
+      }
+      window.location.replace("index.html" + h);
+    })();
   </script>
 </head>
 <body>

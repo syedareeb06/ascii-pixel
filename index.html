@@ -12,9 +12,13 @@
   <link rel="stylesheet" href="studio-fx.css" />
   <script>
     // Zero-flash plain gift mode: hide ALL editing UI before first paint for shared links!
-    if (location.hash.startsWith("#s=") || location.hash.startsWith("#t=")) {
-      document.documentElement.classList.add("is-viewer-boot");
-    }
+    (function () {
+      var h = location.hash || "";
+      var q = location.search || "";
+      if (h.startsWith("#s=") || h.startsWith("#t=") || /[?&](s|t)=/.test(q)) {
+        document.documentElement.classList.add("is-viewer-boot");
+      }
+    })();
   </script>
 </head>
 <body class="mode-studio app-ascii is-intro">
